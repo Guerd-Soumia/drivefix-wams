@@ -1,83 +1,118 @@
+
+<div align="center">
+
 # DriveFix WAMS
 
-A spare parts stock management web application built as **Django microservices**.
+**Gestion de stock de pièces détachées — Architecture microservices**
 
-Users can manage a parts catalogue, record stock entries and exits, follow the movement history and receive alerts when a part is low or out of stock. The interface is in French.
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)](#)
+[![Django](https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django&logoColor=white)](#)
+[![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=flat-square&logo=rabbitmq&logoColor=white)](#)
+[![Consul](https://img.shields.io/badge/Consul-F24C53?style=flat-square&logo=hashicorp&logoColor=white)](#)
+[![Traefik](https://img.shields.io/badge/Traefik-24A1C1?style=flat-square&logo=traefik&logoColor=white)](#)
+[![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)](#)
 
-## Services
+Module WAMS · G3 ING4 Ingénierie Logicielle · Université M'Hamed Bougara de Boumerdès
 
-| Folder | Port | Role |
-|---|---|---|
-| `AuthService` | 8000 | Login, JWT tokens, user roles |
-| `PiecesService` | 8001 | Parts catalogue and search |
-| `StockService` | 8002 | Stock quantities, entries, exits, history |
-| `NotificationService` | 8003 | Low and empty stock alerts |
-| `UI` | 5500 | Web interface (HTML, CSS, JavaScript) |
+</div>
 
-Each service has its own SQLite database. The interface reaches all services through one gateway on port **8090**.
+---
 
+## Aperçu du système
+
+**DriveFix WAMS** permet à un magasin de pièces détachées de gérer son catalogue, d'enregistrer les entrées/sorties de stock, de consulter l'historique et de recevoir des alertes automatiques lorsque le stock est faible ou nul.
+
+L'application est composée de **4 microservices Django indépendants**, chacun avec sa propre base SQLite, reliés par **Consul** (découverte), **Traefik** (passerelle) et **RabbitMQ** (alertes asynchrones).
+
+---
+
+## Architecture visuelle
+
+```mermaid
+graph TD
+    UI[Interface Web :5500] -->|HTTP| T[Traefik Gateway :8090]
+    T -->|Routage| A[AuthService :8000]
+    T -->|Routage| P[PiecesService :8001]
+    T -->|Routage| S[StockService :8002]
+    T -->|Routage| N[NotificationService :8003]
+    
+    T -.->|Lit les routes| C[Consul :8500]
+    
+    S -->|Publie alerte| R[RabbitMQ : stock_alerts]
+    R -->|Consomme| N
+    
+    A --> DB1[(SQLite Auth)]
+    P --> DB2[(SQLite Pièces)]
+    S --> DB3[(SQLite Stock)]
+    N --> DB4[(SQLite Notifs)]
 ```
-UI (5500) --> Gateway (8090) --> Auth | Pieces | Stock | Notification
-                                   Stock --RabbitMQ--> Notification
-```
 
-## Technologies
+---
 
-Python, Django 5.2, Django REST Framework, SimpleJWT, SQLite, RabbitMQ, HTML/CSS/JavaScript.
+## Services & Technologies
 
-## Run locally
+| Service | Port | Rôle | Base de données |
+| :--- | :---: | :--- | :--- |
+| **AuthService** | `8000` | Comptes, JWT, rôles | SQLite |
+| **PiecesService** | `8001` | Catalogue et recherche | SQLite |
+| **StockService** | `8002` | Quantités, entrées, sorties | SQLite |
+| **NotificationService** | `8003` | Alertes de stock | SQLite |
+| **UI** | `5500` | Interface web (HTML/CSS/JS) | - |
 
-You need Python 3.10 or newer.
+---
 
+## Lancer le projet
+
+### Prérequis
+- **Python 3.10+**
+- **RabbitMQ** (en cours d'exécution)
+- *(Optionnel)* **Consul** et **Traefik**
+
+### Installation
 ```bash
 python -m pip install django==5.2.8 djangorestframework djangorestframework-simplejwt django-cors-headers pika requests
+```
+
+### Mode local (simple)
+```bash
 python run_local.py
 ```
+Ouvrir : [http://127.0.0.1:5500/template/login.html](http://127.0.0.1:5500/template/login.html)
+Compte de démo : `admin` / `admin12345`
 
-Then open http://127.0.0.1:5500/template/login.html
-
-Demo account (local testing only): `admin` / `admin12345`. It is created on first run if no `admin` user exists.
-
-`run_local.py` applies the migrations, starts the four services and the interface, and provides the gateway. Press `Ctrl+C` to stop.
-
-### Stock alerts
-
-Alerts need RabbitMQ running on your computer, plus the consumer in a second terminal:
-
+### Mode complet (Consul + Traefik + RabbitMQ)
+Ouvrir 3 terminaux :
 ```bash
-cd NotificationService
-python consumer.py
+# Terminal 1 : Registre
+consul agent -dev -config-dir=infra/consul
+
+# Terminal 2 : Passerelle
+traefik --configFile=infra/traefik/traefik.yml
+
+# Terminal 3 : Application
+python run_local.py --traefik
 ```
 
-Without RabbitMQ, a movement that brings stock to the minimum or to zero returns an error and is not saved.
+---
 
-## Consul and Traefik
+## Règles métier
 
-The project was designed to use Consul for service discovery and Traefik as the gateway, in place of `run_local.py`. Their configuration files are not included in this repository.
+- **Stock négatif impossible** : une sortie supérieure au stock est refusée (HTTP 400).
+- **Traçabilité** : chaque mouvement enregistre `type`, `quantity`, `previous_quantity`, `new_quantity`, `created_at`.
+- **Alertes automatiques** :
+  - Si `quantity == 0` → Alerte `ZERO`
+  - Si `0 < quantity <= min_quantity` → Alerte `LOW`
+- **Asynchronisme** : Les alertes sont publiées dans RabbitMQ sans bloquer l'utilisateur.
 
-## Main API routes
+---
 
-| Service | Routes |
-|---|---|
-| Auth | `POST /api/auth/login/`, `/refresh/`, `/logout/` and `GET /api/auth/me/` |
-| Parts | `GET, POST /api/pieces/` and `GET, PUT, DELETE /api/pieces/{id}/` |
-| Stock | `GET /api/stock/`, `GET /api/stock/movements/`, `POST /api/stock/movement/` |
-| Notifications | `GET /api/notifications/`, `POST /api/notifications/mark-read/` |
+## Auteurs
 
-## Roles
-
-- **magasinier** (store keeper): view and add parts, manage stock.
-- **admin**: the same, plus edit and delete parts and read notifications.
-
-## Tests
-
-```bash
-cd AuthService
-python manage.py test
+**Groupe G3 - ING4 Ingénierie Logicielle**
+- Guerd Soumia
+- Sifi Ahmed Chafie
+- Loubar Aicha
+- Abdelhak Mouhamed
+- Bentarzi Kenza
+- Lamari Abdrezzak
 ```
-
-AuthService has 12 tests. The other services do not have automated tests yet.
-
-## Author
-
-Soumia Guerd, ING4 Software Engineering, University M'Hamed Bougara of Boumerdès (WAMS module).
