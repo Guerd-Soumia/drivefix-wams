@@ -845,7 +845,7 @@ function initMoveInUI() {
             quantity,
             movement_type: "IN",
             location: location || null,
-            description: description || null
+            comment: description
         };
 
         if (minQtyStr !== "") {
@@ -1012,7 +1012,7 @@ function initMoveOutUI() {
             quantity,
             movement_type: "OUT",
             location: location || null,
-            description: description || null
+            comment: description
         };
 
         const token = localStorage.getItem("access");
@@ -1154,7 +1154,7 @@ async function loadStockHistory(tbody, errorBox) {
             const pieceId = mvt.piece_id;
             const qty = mvt.quantity ?? 0;
             const location = mvt.location || "";
-            const description = mvt.description || "";
+            const description = mvt.comment || "";
 
             const rawDate =
                 mvt.timestamp ||

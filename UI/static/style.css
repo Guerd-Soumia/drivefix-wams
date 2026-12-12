@@ -1,6 +1,6 @@
 body {
     font-family: Arial, sans-serif;
-    background: linear-gradient(135deg, #474545, #302f2f, #4b4747);
+    background: linear-gradient(135deg, #081a3a, #0b2a5b, #16396f);
     height: 100vh;
     margin: 0;
     display: flex;
@@ -10,18 +10,18 @@ body {
 
 /* Container */
 .login-container {
-    background: rgb(27, 27, 27);
+    background: #faf7f0;
     padding: 30px;
     width: 350px;
     border-radius: 12px;
     box-shadow: 0 0 20px rgba(0,0,0,0.50);
-    border: 1px solid #333;
+    border-top: 5px solid #f26a1b;
 }
 
 /* Title */
 h2 {
     text-align: center;
-    color: #e63946; 
+    color: #f26a1b; 
     margin-bottom: 20px;
 }
 
@@ -31,31 +31,32 @@ h2 {
 }
 
 .input-group label {
-    color: #c4c4c4; 
+    color: #0b2a5b; 
     display: block;
     margin-bottom: 5px;
 }
 
 .input-group input {
+    box-sizing: border-box;
     width: 100%;
     padding: 10px;
-    background: #2a2a2a;
-    border: 2px solid #444;
+    background: #ffffff;
+    border: 2px solid #dcdfe8;
     border-radius: 8px;
-    color: #fff;
+    color: #0b2a5b;
     outline: none;
     transition: 0.3s;
 }
 
 .input-group input:focus {
-    border-color: #e63946; 
+    border-color: #f26a1b; 
 }
 
 /* Button */
 .btn {
     width: 100%;
     padding: 10px;
-    background: #e63946; 
+    background: #f26a1b; 
     border: none;
     color: white;
     border-radius: 8px;
@@ -65,7 +66,7 @@ h2 {
 }
 
 .btn:hover {
-    background: #b92d39; 
+    background: #d9560c; 
 }
 
 /* Error message */
