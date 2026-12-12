@@ -1,172 +1,83 @@
-# Gestion de Stock — Architecture Microservices (Django + Consul + Traefik)
+# DriveFix WAMS
 
-Projet complet de gestion de stock organisé en **microservices**, comprenant :
-- Authentification & rôles utilisateurs  
-- Catalogue de pièces  
-- Gestion du stock  
-- Système de notifications  
-- Service Discovery avec **Consul**  
-- Reverse Proxy & Load Balancer avec **Traefik**  
-- UI HTML/JS utilisant Traefik comme point d'entrée unique  
+A spare parts stock management web application built as **Django microservices**.
 
----
+Users can manage a parts catalogue, record stock entries and exits, follow the movement history and receive alerts when a part is low or out of stock. The interface is in French.
 
-# 1. Architecture générale du projet
+## Services
 
-Gestion_de_Stock/
-│
-├── AuthService/ # Microservice d'authentification
-├── PiecesService/ # Microservice catalogue de pièces
-├── StockService/ # Microservice gestion du stock
-├── NotificationService/ # Microservice notifications
-│
-├── UI/ # Interface utilisateur (HTML/JS/CSS)
-│
-├── service-registry.json # Registre des services (documentation interne)
-|
-│
-└── README.md # README global
+| Folder | Port | Role |
+|---|---|---|
+| `AuthService` | 8000 | Login, JWT tokens, user roles |
+| `PiecesService` | 8001 | Parts catalogue and search |
+| `StockService` | 8002 | Stock quantities, entries, exits, history |
+| `NotificationService` | 8003 | Low and empty stock alerts |
+| `UI` | 5500 | Web interface (HTML, CSS, JavaScript) |
 
-Chaque microservice est **autonome**, possède sa propre base de données, ses routes et son README dédié.
+Each service has its own SQLite database. The interface reaches all services through one gateway on port **8090**.
 
----
+```
+UI (5500) --> Gateway (8090) --> Auth | Pieces | Stock | Notification
+                                   Stock --RabbitMQ--> Notification
+```
 
-# 2. Microservices inclus
+## Technologies
 
- Service                Port       Rôle 
+Python, Django 5.2, Django REST Framework, SimpleJWT, SQLite, RabbitMQ, HTML/CSS/JavaScript.
 
-**AuthService**         8000       Authentification, JWT, rôles, middleware 
- **PiecesService**      8001       Catalogue des pièces, CRUD 
- **StockService**       8002       Stock, mouvements IN/OUT, historique 
- **NotificationService** 8003      Notifications stock bas/épuisé 
+## Run locally
 
-Tous les services sont accessibles via **Traefik** sur un port unifié :  
- `http://127.0.0.1:8090/api/...`
+You need Python 3.10 or newer.
 
----
+```bash
+python -m pip install django==5.2.8 djangorestframework djangorestframework-simplejwt django-cors-headers pika requests
+python run_local.py
+```
 
-# 3. Outils principaux
+Then open http://127.0.0.1:5500/template/login.html
 
-## Django REST Framework
-Framework backend pour exposer toutes les APIs REST.
+Demo account (local testing only): `admin` / `admin12345`. It is created on first run if no `admin` user exists.
 
-## Consul — Service Discovery
-Permet à chaque microservice de s’enregistrer dynamiquement via :
-C:\consul\config<service>.json
+`run_local.py` applies the migrations, starts the four services and the interface, and provides the gateway. Press `Ctrl+C` to stop.
 
-Traefik consulte Consul pour trouver les services disponibles.
+### Stock alerts
 
-Accès UI :  
- http://127.0.0.1:8500
+Alerts need RabbitMQ running on your computer, plus the consumer in a second terminal:
 
-## Traefik — Reverse Proxy / Load Balancer
-Traefik gère :
-- le routage vers les microservices
-- la santé (health check) des services
-- un point d’entrée unique pour l’UI
-
-Dashboard :  
- http://127.0.0.1:8091/dashboard/
-
-## UI HTML/JS
-L’UI communique **uniquement** via Traefik :
-const API_BASE = "http://127.0.0.1:8090";
-
----
-
-# 4. Installation & lancement du projet (mode développement)
-
-## 1 Démarrer Consul
-
-Depuis `C:\consul` :
-
-consul.exe agent -dev -data-dir=.\data -config-dir=.\config
-Interface :
-.. http://127.0.0.1:8500
-
-## 2 Démarrer Traefik
-Depuis C:\traefik :
-
-traefik.exe --configFile=traefik.yml
-Dashboard :
- http://127.0.0.1:8091/dashboard/
-
-## 3 Lancer les microservices Django
-Dans quatre fenêtres différentes :
-
-cd AuthService
-python manage.py runserver 8000
-
-cd PiecesService
-python manage.py runserver 8001
-
-cd StockService
-python manage.py runserver 8002
-
+```bash
 cd NotificationService
-python manage.py runserver 8003
+python consumer.py
+```
 
-## 4 Lancer l'UI
-Depuis navigateur :
- → http://127.0.0.1:5500
+Without RabbitMQ, a movement that brings stock to the minimum or to zero returns an error and is not saved.
 
-L'UI appellera automatiquement :
-http://127.0.0.1:8090/api/...
-via Traefik.
+## Consul and Traefik
 
----
+The project was designed to use Consul for service discovery and Traefik as the gateway, in place of `run_local.py`. Their configuration files are not included in this repository.
 
-##  5. Mapping des API (Résumé)
+## Main API routes
 
-# AuthService
-POST /api/auth/login/
-GET  /api/auth/me/
-POST /api/auth/refresh/
-GET  /api/auth/health/
+| Service | Routes |
+|---|---|
+| Auth | `POST /api/auth/login/`, `/refresh/`, `/logout/` and `GET /api/auth/me/` |
+| Parts | `GET, POST /api/pieces/` and `GET, PUT, DELETE /api/pieces/{id}/` |
+| Stock | `GET /api/stock/`, `GET /api/stock/movements/`, `POST /api/stock/movement/` |
+| Notifications | `GET /api/notifications/`, `POST /api/notifications/mark-read/` |
 
-# PiecesService
-GET    /api/pieces/
-POST   /api/pieces/
-GET    /api/pieces/{id}/
-PUT    /api/pieces/{id}/
-DELETE /api/pieces/{id}/
+## Roles
 
-# StockService
-GET  /api/stock/
-GET  /api/stock/movements/
-POST /api/stock/movement/
+- **magasinier** (store keeper): view and add parts, manage stock.
+- **admin**: the same, plus edit and delete parts and read notifications.
 
-# NotificationService
-GET  /api/notifications/
-POST /api/notifications/
-POST /api/notifications/mark-read/
+## Tests
 
----
+```bash
+cd AuthService
+python manage.py test
+```
 
-# 6. Architecture générale (schéma)
-                   +--------------------+
-                   |       UI (JS)      |
-                   |  http://127.0.0.1:5500
-                   +----------+---------+
-                              |
-                              v
-                     +--------+---------+
-                     |     Traefik      |
-                     |   Port : 8090    |
-                     +--------+---------+
-                              |
-        ----------------------------------------------------
-        |                   |                |             |
-        v                   v                v             v
- +-------------+    +--------------+  +--------------+ +---------------+
- | AuthService |    | PiecesService|  | StockService | |NotificationSvc|
- | :8000       |    | :8001        |  | :8002        | | :8003         |
- +-------------+    +--------------+  +--------------+ +---------------+
+AuthService has 12 tests. The other services do not have automated tests yet.
 
-                     ^     ^     ^     ^
-                     |     |     |     |
-                     +-----+-----+-----+
-                     |     Consul      |
-                     | Service Registry |
-                     +------------------+
+## Author
 
+Soumia Guerd, ING4 Software Engineering, University M'Hamed Bougara of Boumerdès (WAMS module).
