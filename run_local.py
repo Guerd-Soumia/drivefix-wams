@@ -1,5 +1,6 @@
-"""Run the whole project on one PC for testing (no Consul or Traefik needed).
-Put this file next to README.md, then: python run_local.py
+"""Run the whole project on one PC for testing .
+  python run_local.py             simple mode (no Consul or Traefik)
+  python run_local.py --traefik   with Consul, Traefik and RabbitMQ already running
 """
 import http.client
 import subprocess
@@ -54,18 +55,25 @@ def main():
         subprocess.run([PY, "manage.py", "migrate", "-v", "0"], cwd=ROOT / folder, check=True)
     subprocess.run([PY, "manage.py", "shell", "-c", CREATE_ADMIN], cwd=ROOT / "AuthService", check=True)
 
-    gateway = ThreadingHTTPServer(("127.0.0.1", 8090), Gateway)
+    use_traefik = "--traefik" in sys.argv
+    gateway = None if use_traefik else ThreadingHTTPServer(("127.0.0.1", 8090), Gateway)
     processes = [
         subprocess.Popen([PY, "manage.py", "runserver", str(port), "--noreload"], cwd=ROOT / folder)
         for folder, port in SERVICES.values()
     ]
     processes.append(subprocess.Popen(
         [PY, "-m", "http.server", "5500", "--bind", "127.0.0.1"], cwd=ROOT / "UI"))
+    if use_traefik:
+        processes.append(subprocess.Popen([PY, "consumer.py"], cwd=ROOT / "NotificationService"))
     time.sleep(3)
     print("\n  Open:  http://127.0.0.1:5500/template/login.html")
     print("  Login: admin / admin12345        Stop: Ctrl+C\n")
     try:
-        gateway.serve_forever()
+        if gateway:
+            gateway.serve_forever()
+        else:
+            while True:
+                time.sleep(1)
     except KeyboardInterrupt:
         pass
     finally:

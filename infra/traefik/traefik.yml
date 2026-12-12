@@ -1,0 +1,14 @@
+# Gateway on port 8090, dashboard on http://127.0.0.1:8091/dashboard/
+entryPoints:
+  web:
+    address: "127.0.0.1:8090"
+  traefik:
+    address: "127.0.0.1:8091"
+api:
+  dashboard: true
+  insecure: true
+providers:
+  consulCatalog:
+    endpoint:
+      address: "127.0.0.1:8500"
+    exposedByDefault: false
