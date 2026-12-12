@@ -1,173 +1,147 @@
-# UI – Interface utilisateur
+Voici le **nouveau code complet** à copier-coller dans ton `README.md`. 
 
-Interface web légère (HTML, CSS, JavaScript) du projet **Gestion de Stock**. Elle communique avec les microservices backend via **Traefik (port 8090)**.
+Supprime tout l'ancien contenu et colle **uniquement** ceci :
 
----
+```markdown
+# DriveFix WAMS
 
-## 1. Structure du dossier
-UI/
-│
-├── static/
-│ ├── style.css # Styles généraux (login)
-│ └── dashboard.css # Styles du tableau de bord & des vues
-│
-├── js/
-│ ├── auth.js # Gestion de l'authentification (login, token, session)
-│ ├── login.js # Logique de la page de connexion
-│ └── app.js # Navigation + fetch API + injection HTML
-│
-├── template/
-│ ├── login.html # Page de connexion
-│ ├── dashboard.html # Layout global : sidebar + zone de contenu
-│ └── app.html # Templates HTML de toutes les vues
-│
-└── README.md
+**Gestion de stock de pièces détachées — Architecture microservices**
 
-text
+Module WAMS · G3 ING4 Ingénierie Logicielle · Université M'Hamed Bougara de Boumerdès
+Dépôt : [github.com/Guerd-Soumia/drivefix-wams](https://github.com/Guerd-Soumia/drivefix-wams)
 
 ---
 
-## 2. Fonctionnement général
+## Aperçu
 
-### Pages statiques
-- `login.html`
-- `dashboard.html`
+DriveFix WAMS permet à un magasin de pièces détachées de gérer son catalogue, d'enregistrer les entrées/sorties de stock, de consulter l'historique et de recevoir des alertes automatiques lorsque le stock est faible ou nul.
 
-Servies par un simple serveur statique :
+L'application est composée de **4 microservices Django indépendants**, chacun avec sa propre base SQLite, reliés par **Consul** (découverte), **Traefik** (passerelle) et **RabbitMQ** (alertes asynchrones).
+
+---
+
+## Architecture
+
+```
+UI (5500) ──► Traefik (8090) ──► Auth (8000) | Pieces (8001) | Stock (8002) | Notification (8003)
+                                                          Stock ──RabbitMQ──► Notification
+```
+
+---
+
+## Services
+
+| Service | Port | Rôle | Données |
+|---|---|---|---|
+| AuthService | 8000 | Comptes, JWT, rôles | User |
+| PiecesService | 8001 | Catalogue et recherche | Piece |
+| StockService | 8002 | Quantités, mouvements | Stock, StockMovement |
+| NotificationService | 8003 | Alertes de stock | Notification |
+| UI | 5500 | Interface web (HTML/CSS/JS) | — |
+
+---
+
+## Technologies
+
+Python · Django 5.2 · Django REST Framework · SimpleJWT · SQLite · RabbitMQ · Consul · Traefik 3.1 · HTML/CSS/JavaScript
+
+---
+
+## Prérequis
+
+- Python 3.10+
+- RabbitMQ en cours d'exécution
+- (Optionnel) Consul et Traefik
+
 ```bash
-python -m http.server 5500
-Système de templates
-Toutes les vues sont regroupées dans template/app.html, chacune dans un bloc :
+python -m pip install django==5.2.8 djangorestframework djangorestframework-simplejwt django-cors-headers pika requests
+```
 
-html
-<template id="view-pieces">
-    <!-- HTML de la liste des pièces -->
-</template>
-Avantages :
+---
 
-Tous les écrans sont centralisés
+## Lancer le projet
 
-Maintenance simplifiée
+### Mode local (simple)
 
-app.js ne contient que du JavaScript, pas de HTML
+```bash
+python run_local.py
+```
 
-Injection dynamique (app.js)
-javascript
-function loadView(viewId) {
-    const template = document.getElementById(viewId);
-    document.getElementById('content').innerHTML = template.innerHTML;
-}
-Ensuite app.js exécute les routines : chargement des pièces, historique, notifications, formulaires, navigation.
+Ouvrir : http://127.0.0.1:5500/template/login.html
+Compte de démo : `admin` / `admin12345`
 
-3. Authentification
-Gérée par js/auth.js et js/login.js.
+Alertes (2ᵉ terminal) :
+```bash
+cd NotificationService
+python consumer.py
+```
 
-L'utilisateur se connecte → POST /api/auth/login/
+### Mode Consul + Traefik
 
-Le backend (via Traefik) renvoie access et refresh
+```bash
+consul agent -dev -config-dir=infra/consul
+traefik --configFile=infra/traefik/traefik.yml
+python run_local.py --traefik
+```
 
-Le token est stocké dans localStorage
+- Consul : http://127.0.0.1:8500
+- Traefik : http://127.0.0.1:8091/dashboard/
 
-Toutes les requêtes API utilisent :
+---
 
-text
-Authorization: "Bearer <token>"
-Si le token expire → redirection automatique vers login.
+## API principale
 
-4. Communication avec les microservices
-Tous les appels passent par Traefik :
+| Service | Routes |
+|---|---|
+| Auth | `POST /api/auth/login/`, `/refresh/`, `/logout/` — `GET /api/auth/me/` |
+| Pieces | `GET, POST /api/pieces/` — `GET, PUT, DELETE /api/pieces/{id}/` |
+| Stock | `GET /api/stock/`, `GET /api/stock/movements/`, `POST /api/stock/movement/` |
+| Notifications | `GET /api/notifications/`, `POST /api/notifications/mark-read/` |
 
-text
-http://127.0.0.1:8090/api/...
-Exemples :
+---
 
-/api/pieces/
+## Règles métier
 
-/api/stock/
+- Une quantité ne peut jamais devenir négative : sortie refusée (HTTP 400).
+- Chaque mouvement enregistre type, quantité, ancienne/nouvelle quantité, date.
+- `quantity == 0` → alerte `ZERO` ; `0 < quantity ≤ min` → alerte `LOW`.
+- Seul l'administrateur peut modifier/supprimer une pièce et lire les notifications.
 
-/api/stock/movements/
+---
 
-/api/notifications/
+## Rôles
 
-/api/auth/login/
+| Rôle | Droits |
+|---|---|
+| `magasinier` | Voir/ajouter des pièces, gérer le stock, consulter l'historique |
+| `admin` | Tout + modifier/supprimer des pièces + lire les notifications |
 
-/api/auth/me/
+---
 
-⚠️ L'UI ne contacte jamais directement les ports 8000, 8001, 8002, 8003. Traefik intercepte le routage et applique les règles.
+## Tests
 
-5. Lancement
-bash
-cd UI
-python -m http.server 5500
-Puis ouvrir :
+```bash
+cd AuthService
+python manage.py test
+```
 
-text
-http://127.0.0.1:5500/template/login.html
-6. Tests manuels
-Depuis le dashboard :
+12 tests automatisés sur `AuthService`. Les autres services sont testés manuellement.
 
-✔ Voir la liste des pièces
+---
 
-✔ Ajouter / modifier une pièce
+## Limites connues
 
-✔ Rechercher une pièce
+- Pas de dead-letter queue (message perdu en cas d'échec de sauvegarde).
+- `select_for_update` ignoré sous SQLite.
+- Pas de clé étrangère inter-services.
+- Déploiement multi-serveur non finalisé.
+- Identifiants de démo présents dans le dépôt.
 
-✔ Historique des mouvements
+---
 
-✔ Notifications
+## Auteurs
 
-✔ Déconnexion
+Guerd Soumia · Sifi Ahmed Chafie · Loubar Aicha · Abdelhak Mouhamed · Bentarzi Kenza · Lamari Abdrezzak
 
-✔ Vérifier que toutes les requêtes passent par 127.0.0.1:8090
-
-Dans DevTools → Network, toutes les requêtes doivent ressembler à :
-
-text
-GET http://127.0.0.1:8090/api/pieces/
-7. Schéma UI → Traefik → Services → DB
-text
-🌐 Navigateur (Chrome, Edge…)
-   http://127.0.0.1:5500/template/login.html
-   http://127.0.0.1:5500/template/dashboard.html
-                    │
-                    │ (HTML / CSS / JS statiques)
-                    ▼
-        ┌───────────────────────────────┐
-        │   Serveur statique (Python)   │
-        │   python -m http.server 5500  │
-        └───────────────┬───────────────┘
-                        │
-                        │ Requêtes API AJAX (fetch)
-                        │ ex : /api/pieces/, /api/stock/...
-                        ▼
-              http://127.0.0.1:8090
-        ┌───────────────────────────────┐
-        │   Traefik (Reverse Proxy)     │
-        │   Port : 8090 (web)           │
-        │   Port : 8091 (dashboard)     │
-        └───────────────┬───────────────┘
-                        │
-        ┌───────────────┼───────────────┐
-        ▼               ▼               ▼
-   AuthService    PiecesService   StockService
-   (Django REST)  (Django REST)   (Django REST)
-     :8000           :8001           :8002
-        │               │               │
-        ▼               ▼               ▼
-   Base Auth DB   Base Pièces DB   Base Stock DB
-
-                        ▲
-                        │
-               NotificationService
-                   (Django REST)
-                       :8003
-                        │
-                        ▼
-               Base Notifications DB
-
-              Service Discovery
-        ┌───────────────────┐
-        │      Consul       │
-        │   Port : 8500     │
-        └───────────────────┘
-Les services sont enregistrés dans Consul ; Traefik récupère ces informations pour router les requêtes.
+Rapport technique : `DriveFix_WAMS_report_G3.pdf`
+```
