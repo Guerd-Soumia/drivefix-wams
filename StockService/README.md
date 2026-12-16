@@ -1,201 +1,84 @@
-#  StockService — Gestion du stock et des mouvements  
-Microservice du projet **Gestion de Stock**
+# StockService : quantités et mouvements
 
----
+Garde la quantité de chaque pièce par emplacement, enregistre les entrées et les sorties, et publie une alerte dans
+RabbitMQ quand le stock est bas.
 
-## 1. Rôle du service
+## Lancer
 
-StockService est responsable de :
+Avec tout le projet : `python run_local.py` depuis la racine (voir le [README principal](../README.md)).
 
-- la gestion des niveaux de stock des pièces  
-- l’enregistrement des mouvements (entrée, sortie)  
-- la consultation de l’historique des opérations  
-- l’intégration avec PiecesService (pour vérifier l’existence des pièces)  
-- l’exposition d’un endpoint `/health/` utilisé par Consul  
-
-Ce service est essentiel pour l’UI (tableau de bord, mouvement de stock, alertes).
-
----
-
-## 2. Structure du projet
-
-StockService/
-│── stock/
-│ ├── models.py # Modèles Stock 
-│ ├── views.py # API stock + mouvements
-│ ├── serializers.py
-│ ├── urls.py # Routes REST
-│ └── admin.py
-│
-│── stockservice/
-│ ├── settings.py # CORS, DRF, DB
-│ ├── urls.py
-│ └── wsgi.py
-│
-│── manage.py
-│── README.md
-
-
----
-
-##  3. Prérequis
-
-- Python 
-- Django 
-- Django REST Framework
-- Consul (service discovery)
-- Traefik (reverse proxy)
-- SQLite (par défaut)
-- Virtualenv recommandé
-
----
-
-##  4. Installation
-
-Depuis le dossier `StockService` :
+Seul, depuis le dossier `StockService` :
 
 ```bash
-pip install djangorestframework
-pip install djangorestframework-simplejwt
-pip install django-cors-headers
-pip install pika
-
----
-
-## 5. Lancement du service
-
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py loaddata initial_data   # facultatif : remplace les lignes qui ont les mêmes numéros
 python manage.py runserver 8002
-Accès direct :
+```
 
-http://127.0.0.1:8002/api/stock/
-http://127.0.0.1:8002/api/stock/movements/
+RabbitMQ : `localhost:5672`, compte `guest`, modifiable avec `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER` et
+`RABBITMQ_PASSWORD`. En mode 3 PC, ce service tourne sans conteneur sur le PC 2.
 
-Accès via Traefik (UI, microservices) :
+## Adresses
 
-http://127.0.0.1:8090/api/stock/
-http://127.0.0.1:8090/api/stock/movements/
+| | |
+| :--- | :--- |
+| Direct | `http://127.0.0.1:8002/api/stock/` |
+| Par la passerelle Traefik (utilisée par l'interface) | `http://127.0.0.1:8090/api/stock/` |
+| Nom dans Consul | `stock-service`, vérifié sur `/api/health/` |
 
----
+Inscription dans Consul : `infra/consul/services.json` sur un seul PC, `deploy/common/start_service.py` sur 3 PC
+(le service s'inscrit lui-même avec son adresse).
 
-## 6. Intégration avec Consul
-Fichier de configuration placé dans :
+## Routes
 
-C:\consul\config\stock-service.json
-Exemple :
+| Méthode | Route | Accès | Rôle |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/stock/` | Connecté | Stock actuel, 10 par page |
+| POST | `/api/stock/` | Connecté | Créer une ligne de stock |
+| GET, PUT, DELETE | `/api/stock/{id}/` | Connecté | Une ligne de stock |
+| DELETE | `/api/stock/piece/{piece_id}/` | `admin` | Tout le stock d'une pièce (appelée par PiecesService) |
+| POST | `/api/stock/movement/` | Connecté | Entrée ou sortie |
+| GET | `/api/stock/movements/` | Connecté | Historique, 20 par page |
+| GET | `/api/health/` | Public | Health check |
 
+Filtres du stock : `piece_id`, `location`. Filtres de l'historique : `piece_id`, `location`, `type` (`IN` ou `OUT`).
+Les deux listes ont la forme `{ "count", "next", "previous", "results" }`.
+
+Enregistrer un mouvement (`IN` : entrée, `OUT` : sortie) :
+
+```json
 {
-  "service": {
-    "name": "stock-service",
-    "id": "stock-service-1",
-    "address": "127.0.0.1",
-    "port": 8002,
-    "tags": [
-      "traefik.enable=true",
-      "traefik.http.routers.stock.rule=PathPrefix(`/api/stock`)",
-      "traefik.http.routers.stock.entrypoints=web"
-    ],
-    "checks": [
-      {
-        "id": "stock-health",
-        "name": "Stock Service Health",
-        "http": "http://127.0.0.1:8002/api/health/",
-        "interval": "10s",
-        "timeout": "3s"
-      }
-    ]
-  
+  "piece_id": 3,
+  "location": "A-02",
+  "movement_type": "IN",
+  "quantity": 5,
+  "min_quantity": 8,
+  "comment": "Réception fournisseur"
 }
+```
 
-Consul surveille l’état du service et informe Traefik.
+`location`, `comment` et `min_quantity` sont facultatifs. `min_quantity` ne sert que pour une entrée. Réponse (201) :
 
----
-
-## 7. Routage via Traefik
-Toutes les requêtes du front-end passent par :
-
-http://127.0.0.1:8090
-
-Ainsi, l’UI appelle :
-
-GET  /api/stock/
-GET  /api/stock/movements/
-POST /api/stock/movement/
-
----
-
-## 8. Endpoints de l’API StockService
-
-🔸 1. GET /api/stock/
-Retourne le stock actuel de toutes les pièces.
-
-Réponse typique :
-
-[
-  {
-    "piece": 1,
-    "quantite": 32
-  },
-  {
-    "piece": 2,
-    "quantite": 10
-  }
-]
-
-🔸 2. GET /api/stock/movements/
-Retourne l’historique complet des mouvements.
-
-Réponse :
-
-[
-  {
-    "piece": 1,
-    "type": "ENTREE",
-    "quantite": 5,
-    "date": "2025-12-10"
-  }
-]
-
-🔸 3. POST /api/stock/movement/
-Crée un nouveau mouvement ENTREE ou SORTIE.
-
+```json
 {
-  "piece": 1,
-  "type": "SORTIE",
-  "quantite": 2
+  "stock": { "id": 3, "piece_id": 3, "location": "A-02", "quantity": 30, "min_quantity": 8, "is_below_minimum": false, "last_updated": "..." },
+  "movement": { "id": 27, "movement_type": "IN", "quantity": 5, "previous_quantity": 25, "new_quantity": 30, "piece_id": 3, "location": "A-02", "comment": "Réception fournisseur", "created_at": "..." }
 }
-Effets automatiques :
+```
 
-.met à jour la quantité en stock
-.génère un enregistrement dans l’historique
-.peut déclencher une alerte (NotificationService)
+Réponse du health check (200, ou 503 si la base est en panne) :
 
----
+```json
+{ "service": "stock-service", "status": "UP", "database": "UP" }
+```
 
-## 9. Détails techniques internes
-* models.py
-Deux modèles :
+## Règles
 
-Stock(piece, quantite)
-Movement(piece, type, quantite, date)
+- Une sortie supérieure au stock est refusée (400). Une sortie sur un emplacement inconnu renvoie 404.
+- Après un mouvement, une alerte part dans la file `stock_alerts` : `ZERO` si la quantité est 0, `LOW` si elle est
+  inférieure ou égale à `min_quantity`.
+- Si RabbitMQ est en panne, le mouvement est enregistré et l'alerte est perdue.
+- Le service ne vérifie pas que `piece_id` existe dans PiecesService : l'interface ne propose que des pièces existantes.
 
-Types de mouvement :
-
-.ENTREE
-.SORTIE
-
-* serializers.py
-Valide les mouvements :
-
--quantité > 0
--pièce existante
-
-* views.py
-StockListView → GET /api/stock/
-MovementListView → GET /api/stock/movements/
-MovementCreateView → POST /api/stock/movement/
-
-* urls.py
-
-path('api/stock/', StockListView.as_view()),
-path('api/stock/movements/', MovementListView.as_view()),
-path('api/stock/movement/', MovementCreateView.as_view()),
+Tests : `python manage.py test`

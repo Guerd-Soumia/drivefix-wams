@@ -1,187 +1,74 @@
-#  AuthService — Gestion de l'authentification (JWT) & rôles utilisateurs  
-Microservice du projet **Gestion de Stock**
+# AuthService : comptes, JWT et rôles
 
----
+Connecte les utilisateurs, délivre les jetons JWT et indique le rôle de chacun. PiecesService, StockService et
+NotificationService appellent `/api/auth/me/` pour connaître l'utilisateur et son rôle.
 
-## 1. Rôle du service
+## Lancer
 
-AuthService est responsable de :
+Avec tout le projet : `python run_local.py` depuis la racine (voir le [README principal](../README.md)).
 
-- l’authentification des utilisateurs (JWT)
-- la gestion des rôles (ADMIN, MAGASINIER)
-- la sécurisation des endpoints des autres services via un middleware JWT
-- l'exposition d’un endpoint `/health/` pour Consul (Service Discovery)
-
-Ce service est **le point d’entrée obligatoire** pour toute action nécessitant une identité utilisateur.
-
----
-
-## 2. Structure du projet
-
-AuthService/
-│── accounts/
-│ ├── models.py
-│ ├── views.py
-│ ├── urls.py
-│ ├── serializers.py
-│ └── middleware.py # Vérification automatique du token JWT
-│
-│── authservice/
-│ ├── settings.py # CORS, JWT, middleware, config globale
-│ ├── urls.py
-│ └── wsgi.py
-│
-│── manage.py
-│── README.md
-
----
-
-## 3. Prérequis
-
-- Python 
-- Django 
-- Django REST Framework
-- SimpleJWT
-- Consul (Service Registry)
-- Traefik (Reverse Proxy pour le routage global)
-- Virtualenv (recommandé)
-
----
-
-## 4. Installation
-
-Depuis le dossier `AuthService` :
+Seul, depuis le dossier `AuthService` :
 
 ```bash
-pip install djangorestframework
-pip install djangorestframework-simplejwt
-pip install django-cors-headers
-
----
-
-## 5. Lancer le service
-
+python -m pip install -r requirements.txt
+python manage.py migrate
 python manage.py runserver 8000
+```
 
-Le service écoute sur :
-http://127.0.0.1:8000/
+`run_local.py` et le mode 3 PC créent le compte `admin` / `admin12345`. Seul, le créer avec `python manage.py createsuperuser`,
+puis lui donner le rôle `admin` dans `/admin/` (le rôle par défaut est `magasinier`).
 
-Mais en production de développement microservices, toutes les requêtes passent via Traefik :
-http://127.0.0.1:8090/api/auth/...
+## Adresses
 
----
+| | |
+| :--- | :--- |
+| Direct | `http://127.0.0.1:8000/api/auth/` |
+| Par la passerelle Traefik (utilisée par l'interface) | `http://127.0.0.1:8090/api/auth/` |
+| Nom dans Consul | `auth-service`, vérifié sur `/api/auth/health/` |
 
-## 6. Middleware JWT
+Inscription dans Consul : `infra/consul/services.json` sur un seul PC, `deploy/common/start_service.py` sur 3 PC
+(le service s'inscrit lui-même avec son adresse).
 
-Chaque requête (sauf login/refresh/OPTIONS/admin) est :
+## Routes
 
-1. interceptée par JWTMiddleware
-2. validée par SimpleJWT
-3. enrichie avec l’utilisateur authentifié
+| Méthode | Route | Accès | Rôle |
+| :--- | :--- | :--- | :--- |
+| POST | `/api/auth/login/` | Public | Connexion |
+| POST | `/api/auth/refresh/` | Public | Nouveau jeton `access` à partir de `refresh` |
+| POST | `/api/auth/logout/` | Public | Annule le jeton `refresh` envoyé |
+| GET | `/api/auth/me/` | Connecté | Utilisateur du jeton |
+| GET | `/api/auth/admin-only/` | `admin` | Démonstration des rôles |
+| GET | `/api/auth/magasinier-only/` | `admin`, `magasinier` | Démonstration des rôles |
+| GET | `/api/auth/health/` | Public | Health check |
 
----
+Connexion :
 
-## 7. Intégration avec Consul
+```json
+{ "username": "admin", "password": "admin12345" }
+```
 
-AuthService est déclaré dans :
-C:\consul\config\auth-service.json
+Réponse (400 si les identifiants sont faux) :
 
+```json
 {
-  "service": {
-    "name": "auth-service",
-    "id": "auth-service-1",
-    "address": "127.0.0.1",
-    "port": 8000,
-    "tags": [
-      "traefik.enable=true",
-      "traefik.http.routers.auth.rule=PathPrefix(`/api/auth`)",
-      "traefik.http.routers.auth.entrypoints=web"
-    ],
-    "checks": [
-      {
-        "id": "auth-health",
-        "name": "Auth Service Health",
-        "http": "http://127.0.0.1:8000/api/auth/health/",
-        "interval": "10s",
-        "timeout": "3s"
-      }
-    ]
-}
-
-Consul monitor l’état du service et informe Traefik.
-
----
-
-## 8. Routage via Traefik
-
-Traefik expose toutes les routes via un point unique :
-http://127.0.0.1:8090
-
-Ainsi :
-
-http://127.0.0.1:8090/api/auth/login/
-http://127.0.0.1:8090/api/auth/me/
-http://127.0.0.1:8090/api/auth/refresh/
-
----
-
-## 9. Endpoints de l’API AuthService
-
-🔸 POST /api/auth/login/
-Authentifie un utilisateur.
-Body :
-{
-  "username": "wissam",
-  "password": "oubouchou"
-}
-
-Réponse :
-{
-  "access": "...",
   "refresh": "...",
-  "user": {
-    "id": 1,
-    "username": "wissam",
-    "role": "ADMIN"
+  "access": "...",
+  "user": { "id": 1, "username": "admin", "email": "admin@example.com", "role": "admin" }
 }
+```
 
-🔸 GET /api/auth/me/
-Retourne les informations de l’utilisateur connecté.
-Header :
-Authorization: Bearer <token>
+Les autres requêtes envoient l'en-tête `Authorization: Bearer <access>`. `access` dure 60 minutes, `refresh` 1 jour.
 
-🔸 POST /api/auth/refresh/
-Renouvelle un access token.
+Réponse du health check (200, ou 503 si la base est en panne) :
 
-🔸 GET /api/auth/health/
-Health check utilisé par Consul.
-Réponse :
+```json
+{ "service": "auth-service", "status": "UP", "database": "UP" }
+```
 
-{
-  "service": "auth-service",
-  "status": "UP",
-  "database": "UP"
-}
+## Fonctionnement
 
----
+- `accounts/models.py` : utilisateur Django avec un champ `role` (`admin` ou `magasinier`).
+- `accounts/middleware.py` : refuse (401) toute requête sans jeton valide, sauf les routes publiques et `/admin/`.
+- Les 4 services partagent la même `SECRET_KEY`. C'est ce qui permet à chacun de vérifier un jeton.
 
-## 10. Exemples de tests avec curl
-Login:
-curl -X POST http://127.0.0.1:8090/api/auth/login/ ^
-  -H "Content-Type: application/json" ^
-  -d "{\"username\":\"wissam\",\"password\":\"oubouchou\"}"
-
-Me:
-curl http://127.0.0.1:8090/api/auth/me/ ^
-  -H "Authorization: Bearer <token>"
-
----
-
-## 11. Architecture interne
-
-. models.py → modèle User étendu avec rôle
-. serializers.py → sérialisation JWT + user
-. views.py → login, refresh, me, registres de rôles
-. middleware.py → gestion du token, permissions
-. urls.py → routes du service
-. settings.py → JWT, CORS, registres apps
+Tests : `python manage.py test`

@@ -23,6 +23,10 @@
           "method": "POST",
           "path": "/api/auth/refresh/"
         },
+        "logout": {
+          "method": "POST",
+          "path": "/api/auth/logout/"
+        },
         "adminOnly": {
           "method": "GET",
           "path": "/api/auth/admin-only/"
@@ -97,6 +101,26 @@
           "method": "GET",
           "path": "/api/stock/"
         },
+        "createStock": {
+          "method": "POST",
+          "path": "/api/stock/"
+        },
+        "getStockById": {
+          "method": "GET",
+          "path": "/api/stock/{id}/"
+        },
+        "updateStock": {
+          "method": "PUT",
+          "path": "/api/stock/{id}/"
+        },
+        "deleteStock": {
+          "method": "DELETE",
+          "path": "/api/stock/{id}/"
+        },
+        "deleteStockOfPiece": {
+          "method": "DELETE",
+          "path": "/api/stock/piece/{piece_id}/"
+        },
         "createMovement": {
           "method": "POST",
           "path": "/api/stock/movement/"
@@ -128,11 +152,7 @@
           "method": "GET",
           "path": "/api/notifications/"
         },
-        "sendNotification": {
-          "method": "POST",
-          "path": "/api/notifications/"
-        },
-        "markAllRead": {
+        "markRead": {
           "method": "POST",
           "path": "/api/notifications/mark-read/"
         },
@@ -151,7 +171,7 @@
       "name": "ui-frontend",
       "folder": "UI",
       "description": "Interface utilisateur HTML/JS consommant les services Auth, Pieces, Stock et Notifications",
-      "url": "http://127.0.0.1:5500/UI/",
+      "url": "http://127.0.0.1:5500/template/",
       "host": "127.0.0.1",
       "port": 5500,
       "routes": {

@@ -36,7 +36,7 @@ graph TD
     T -->|Routage| S[StockService :8002]
     T -->|Routage| N[NotificationService :8003]
     
-    T -.->|Lit les routes| C[Consul :8500]
+    T -.->|Lit les routes| C[Consul :8500 ou :8501]
     
     S -->|Publie alerte| R[RabbitMQ : stock_alerts]
     R -->|Consomme| N
@@ -65,8 +65,8 @@ graph TD
 
 ### Prérequis
 - **Python 3.10+**
-- **RabbitMQ** (en cours d'exécution)
-- *(Optionnel)* **Consul** et **Traefik**
+- Mode complet seulement : **RabbitMQ**, **Consul** et **Traefik**
+- Mode distribué : voir [deploy/README.md](deploy/README.md)
 
 ### Installation
 ```bash
@@ -80,8 +80,11 @@ python run_local.py
 Ouvrir : [http://127.0.0.1:5500/template/login.html](http://127.0.0.1:5500/template/login.html)
 Compte de démo : `admin` / `admin12345`
 
+Sans Consul, Traefik ni RabbitMQ : `run_local.py` fait lui-même la passerelle sur le port 8090. Les mouvements sont
+enregistrés, mais aucune nouvelle alerte n'est créée.
+
 ### Mode complet (Consul + Traefik + RabbitMQ)
-Ouvrir 3 terminaux :
+RabbitMQ doit tourner sur `localhost:5672` (compte `guest`). Ouvrir 3 terminaux :
 ```bash
 # Terminal 1 : Registre
 consul agent -dev -config-dir=infra/consul
@@ -99,8 +102,17 @@ Chaque PC a son dossier et son guide : voir [deploy/README.md](deploy/README.md)
 | PC | Contenu |
 | :--- | :--- |
 | 1 | Interface, Traefik, Consul, RabbitMQ, AuthService, PiecesService |
-| 2 | StockService |
+| 2 (Arch Linux) | StockService |
 | 3 | NotificationService et consumer |
+
+Les ports des services ne changent pas. Sur le PC 1, Consul est sur `8501` et RabbitMQ sur `5673`, pour ne pas gêner
+un autre projet.
+
+### Données de départ
+Au premier démarrage, chaque service remplit sa base avec les mêmes données : 10 pièces, leur stock, 17 mouvements et
+6 alertes (`fixtures/initial_data.json` de chaque service). Une base qui existe déjà n'est jamais modifiée. Pour
+repartir de ces données avec `run_local.py`, supprimer `db.sqlite3` dans PiecesService, StockService **et**
+NotificationService : les trois bases utilisent les mêmes numéros de pièces.
 
 ---
 
@@ -111,7 +123,10 @@ Chaque PC a son dossier et son guide : voir [deploy/README.md](deploy/README.md)
 - **Alertes automatiques** :
   - Si `quantity == 0` → Alerte `ZERO`
   - Si `0 < quantity <= min_quantity` → Alerte `LOW`
-- **Asynchronisme** : Les alertes sont publiées dans RabbitMQ sans bloquer l'utilisateur.
+- **Asynchronisme** : les alertes passent par RabbitMQ. S'il est en panne, le mouvement est enregistré et l'alerte est perdue.
+- **Suppression** : supprimer une pièce supprime aussi son stock. Si StockService est en panne, la pièce est conservée.
+- **Rôles** : `admin` fait tout. `magasinier` consulte et ajoute des pièces, et gère le stock ; il ne peut ni modifier ni
+  supprimer une pièce, ni voir les alertes.
 
 ---
 
@@ -124,4 +139,3 @@ Chaque PC a son dossier et son guide : voir [deploy/README.md](deploy/README.md)
 - Abdelhak Mouhamed
 - Bentarzi Kenza
 - Lamari Abdrezzak
-```

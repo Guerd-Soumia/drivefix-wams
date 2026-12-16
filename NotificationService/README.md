@@ -1,187 +1,76 @@
-#  NotificationService — Notifications de stock  
-Microservice du projet **Gestion de Stock**
+# NotificationService : alertes de stock
 
----
+Deux programmes partagent la même base :
 
-## 1. Rôle du service
+- `consumer.py` lit la file RabbitMQ `stock_alerts` et enregistre chaque alerte,
+- l'API (port 8003) permet à l'interface de lire les alertes et de les marquer comme lues.
 
-NotificationService est responsable de :
+## Lancer
 
-- la création des notifications (stock bas, stock atteint 0, mouvements critiques)
-- la récupération des notifications (par statut : READ / UNREAD)
-- le marquage en "lues"
-- l’intégration avec le front-end (alertes en temps réel)
-- l’exposition d’un endpoint `/health/` pour Consul et Traefik
+Avec tout le projet : `python run_local.py` depuis la racine (voir le [README principal](../README.md)).
 
-C’est le service qui permet à l’UI d’afficher les alertes  lorsque le stock devient critique.
-
----
-
-## 2. Structure du projet
-
-NotificationService/
-│── notifications/
-│ ├── models.py # Modèle Notification
-│ ├── views.py # API REST notifications
-│ ├── serializers.py
-│ ├── urls.py # Définition des routes
-│ └── admin.py
-│
-│── notificationservice/
-│ ├── settings.py # CORS, DRF, DB, Middlewares
-│ ├── urls.py
-│ └── wsgi.py
-│
-│── manage.py
-│── README.md
-
----
-
-## 3. Prérequis
-
-- Python 
-- Django 
-- Django REST Framework (DRF)
-- Virtualenv recommandé
-- Consul + Traefik 
-- SQLite 
-
----
-
-## 4. Installation
-
-Exécution depuis le dossier `NotificationService` :
+Seul, depuis le dossier `NotificationService` :
 
 ```bash
-
-pip install djangorestframework
-pip install djangorestframework-simplejwt
-pip install django-cors-headers
-pip install pika
-
----
-
-## 5. Lancer le service
-
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py loaddata initial_data   # facultatif : remplace les lignes qui ont les mêmes numéros
 python manage.py runserver 8003
+```
 
-Accès direct :
+Dans un deuxième terminal, avec RabbitMQ démarré : `python consumer.py`. Sans lui, aucune nouvelle alerte n'arrive.
 
-http://127.0.0.1:8003/api/notifications/
+RabbitMQ : `localhost:5672`, compte `guest`, modifiable avec `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER` et
+`RABBITMQ_PASSWORD`. Les droits sont vérifiés par la passerelle (`GATEWAY_URL`).
 
-Accès via Traefik (frontend) :
+## Adresses
 
-http://127.0.0.1:8090/api/notifications/
+| | |
+| :--- | :--- |
+| Direct | `http://127.0.0.1:8003/api/notifications/` |
+| Par la passerelle Traefik (utilisée par l'interface) | `http://127.0.0.1:8090/api/notifications/` |
+| Nom dans Consul | `notification-service`, vérifié sur `/api/health/` |
 
----
-## 6. Intégration avec Consul
-Fichier attendu dans :
+Inscription dans Consul : `infra/consul/services.json` sur un seul PC, `deploy/common/start_service.py` sur 3 PC
+(le service s'inscrit lui-même avec son adresse).
 
-C:\consul\config\notification-service.json
+## Routes
 
-{
-  "service": {
-    "name": "notification-service",
-    "id": "notification-service-1",
-    "address": "127.0.0.1",
-    "port": 8003,
-    "tags": [
-      "traefik.enable=true",
-      "traefik.http.routers.notification.rule=PathPrefix(`/api/notifications`)",
-      "traefik.http.routers.notification.entrypoints=web"
-    ],
-    "checks": [
-      {
-        "id": "notification-health",
-        "name": "Notification Service Health",
-        "http": "http://127.0.0.1:8003/api/health/",
-        "interval": "10s",
-        "timeout": "3s"
-      }
-    ]
-  
-}
+| Méthode | Route | Accès | Rôle |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/notifications/` | `admin` | Toutes les alertes, de la plus récente à la plus ancienne |
+| POST | `/api/notifications/mark-read/` | `admin` | Marquer des alertes comme lues |
+| GET | `/api/health/` | Public | Health check |
 
-Consul surveille et informe Traefik si le service est UP/DOWN.
+Filtres : `status` (`UNREAD` ou `READ`) et `level` (`LOW` ou `ZERO`). Il n'y a pas de route pour créer une alerte : elles
+viennent seulement de RabbitMQ.
 
----
+Réponse de la liste (sans pagination) :
 
-## 7. Routage avec Traefik
-Toutes les API utilisées par ton UI passent par :
-
- http://127.0.0.1:8090
-
-Exemples :
-
-GET  /api/notifications/
-POST /api/notifications/
-POST /api/notifications/mark-read/
-
----
-
-## 8. Endpoints de l’API NotificationService
-🔸 1. GET /api/notifications/
-Retourne toutes les notifications.
-
-Query params optionnels :
-
-*Paramètre      	*Exemple	        *Description
-status	          UNREAD	            Filtrer uniquement les non-lues
-status	           READ	               Filtrer les lues
-
-Réponse :
+```json
 [
   {
-    "id": 1,
-    "message": "Stock critique pour la pièce 12",
-    "status": "UNREAD",
-    "date": "2025-12-10"
+    "id": 3,
+    "type": "STOCK_ALERT",
+    "level": "LOW",
+    "message": "Stock bas, pensez à restocker.",
+    "stock_id": 7,
+    "piece_id": 7,
+    "reference": "ID 7",
+    "nom": "",
+    "location": "D-01",
+    "quantity": 2,
+    "min_quantity": 3,
+    "created_at": "...",
+    "status": "UNREAD"
   }
 ]
+```
 
-🔸 2. POST /api/notifications/
-Créer une nouvelle notification.
+Marquer comme lues (400 si la liste est vide) : `{ "ids": [3, 4] }` renvoie `{ "updated": 2 }`.
 
-Exemple 
-{
-  "message": "Stock épuisé pour la pièce 8"
-}
+Réponse du health check (200, ou 503 si la base est en panne) :
 
-Réponse :
-{
-  "id": 7,
-  "message": "Stock épuisé pour la pièce 8",
-  "status": "UNREAD",
-  "date": "2025-12-10"
-}
-
-🔸 3. POST /api/notifications/mark-read/
-
-Marque toutes les notifications comme lues.
-
----
-
-## 9. Détails internes
-* Modèle Notification (models.py)
-
-Notification:
-- message (Texte)
-- status  (READ / UNREAD)
-- date    (auto_now_add)
-
-* Sérialiseur (serializers.py)
-Valide :
-
-.message obligatoire
-.statut optionnel 
-
-* Vues (views.py)
-.NotificationListCreateView → GET + POST notifications
-.MarkAllReadView → POST marquer tout comme lu
-
-* Routes (urls.py)
-
-path('api/notifications/', NotificationListCreateView.as_view()),
-path('api/notifications/mark-read/', MarkAllReadView.as_view()),
-
-
+```json
+{ "service": "notification-service", "status": "UP", "database": "UP" }
+```

@@ -1,173 +1,72 @@
-# PiecesService — Gestion des pièces de rechange  
-Microservice du projet **Gestion de Stock**
+# PiecesService : catalogue des pièces
 
----
+Crée, modifie, supprime et recherche les pièces. Les quantités sont dans StockService, pas ici.
 
-## 1. Rôle du service
+## Lancer
 
-PiecesService est responsable de :
+Avec tout le projet : `python run_local.py` depuis la racine (voir le [README principal](../README.md)).
 
-- la gestion du catalogue de pièces de rechange
-- les opérations CRUD (Create, Read, Update, Delete)
-- la recherche par référence / nom / catégorie
-- l'intégration avec StockService (consultation du stock)
-- l'exposition d'un endpoint `/health/` pour Consul
-
-Ce service fournit toutes les données nécessaires pour l’affichage, la recherche et la gestion des pièces dans l’UI.
-
----
-
-## 2. Structure du projet
-
-PiecesService/
-│── pieces/
-│ ├── models.py # Modèle Piece
-│ ├── views.py # API CRUD + recherche
-│ ├── serializers.py
-│ ├── urls.py # Routes REST
-│ └── admin.py
-│
-│── piecesservice/
-│ ├── settings.py # DRF, CORS, DB config
-│ ├── urls.py # Inclusion routes API
-│ └── wsgi.py
-│
-│── manage.py
-│── README.md 
-
----
-
-## 3. Prérequis
-
-- Python 
-- Django 
-- Django REST Framework
-- Consul (service discovery)
-- Traefik (reverse proxy)
-- Base SQLite (par défaut)
-- Virtualenv recommandé
-
----
-
-## 4. Installation du service
-
-Depuis le dossier `PiecesService` :
+Seul, depuis le dossier `PiecesService` :
 
 ```bash
-
-pip install djangorestframework
-pip install djangorestframework-simplejwt
-pip install django-cors-headers
-
----
-
-## 5. Lancer le service
-
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py loaddata initial_data   # facultatif : remplace les lignes qui ont les mêmes numéros
 python manage.py runserver 8001
-Le microservice est accessible directement via :
-http://127.0.0.1:8001/api/pieces/
+```
 
-Mais dans une architecture microservices, toutes les requêtes passent par Traefik :
-http://127.0.0.1:8090/api/pieces/
+AuthService et la passerelle doivent tourner : les droits sont vérifiés par `http://127.0.0.1:8090/api/auth/me/`
+(adresse modifiable avec la variable `GATEWAY_URL`).
 
----
+## Adresses
 
-## 6. Intégration avec Consul
-Le service est enregistré dans :
+| | |
+| :--- | :--- |
+| Direct | `http://127.0.0.1:8001/api/pieces/` |
+| Par la passerelle Traefik (utilisée par l'interface) | `http://127.0.0.1:8090/api/pieces/` |
+| Nom dans Consul | `pieces-service`, vérifié sur `/api/health/` |
 
-C:\consul\config\pieces-service.json
+Inscription dans Consul : `infra/consul/services.json` sur un seul PC, `deploy/common/start_service.py` sur 3 PC
+(le service s'inscrit lui-même avec son adresse).
 
-{
-  "service": {
-    "name": "pieces-service",
-    "id": "pieces-service-1",
-    "address": "127.0.0.1",
-    "port": 8001,
-    "tags": [
-      "traefik.enable=true",
-      "traefik.http.routers.pieces.rule=PathPrefix(`/api/pieces`)",
-      "traefik.http.routers.pieces.entrypoints=web"
-    ],
-    "checks": [
-      {
-        "id": "pieces-health",
-        "name": "Pieces Service Health",
-        "http": "http://127.0.0.1:8001/api/health/",
-        "interval": "10s",
-        "timeout": "3s"
-      }
-    ]
-}
+## Routes
 
-Consul surveille la santé du service et informe Traefik pour le routage dynamique.
+| Méthode | Route | Accès | Rôle |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/pieces/` | `admin`, `magasinier` | Liste, 10 par page |
+| POST | `/api/pieces/` | `admin`, `magasinier` | Ajouter |
+| GET | `/api/pieces/{id}/` | `admin`, `magasinier` | Une pièce |
+| PUT | `/api/pieces/{id}/` | `admin` | Modifier (tous les champs) |
+| DELETE | `/api/pieces/{id}/` | `admin` | Supprimer la pièce et son stock |
+| GET | `/api/health/` | Public | Health check |
 
----
+Paramètres de la liste : `search` (référence, nom ou catégorie), `page`, `page_size` (100 au maximum).
 
-## 7. Routage via Traefik
-Traefik expose toutes les APIs via un seul point d'entrée :
-http://127.0.0.1:8090
+Ajouter une pièce :
 
-Ainsi, le front-end utilise :
-
-http://127.0.0.1:8090/api/pieces/
-http://127.0.0.1:8090/api/pieces/{id}/
-
----
-
-## 8. Endpoints de l’API PiecesService
-
-🔸 1. GET /api/pieces/
-Liste toutes les pièces (avec pagination DRF).
-
-Paramètres optionnels :
-
-*Paramètre	   *Type	           *Description
-search	      query	           Recherche par nom, référence, catégorie
-page	       int	           Numéro de page
-page_size	   int	           Taille de la page
-
-Exemple :
-
-GET /api/pieces/?search=filtre&page=1
-
-🔸 2. POST /api/pieces/
-Créer une nouvelle pièce.
-
+```json
 {
   "reference": "P123",
   "nom": "Filtre à huile",
-  "categorie": "Mécanique",
-  "prix_achat": 500.0,
-  "prix_vente": 750.0
+  "categorie": "Filtration",
+  "prix_achat": 500,
+  "prix_vente": 750
 }
+```
 
-🔸 3. GET /api/pieces/{id}/
+La réponse ajoute `id` et `date_ajout`. La liste a la forme `{ "count": 10, "next": ..., "previous": ..., "results": [...] }`.
 
-Récupère une pièce précise.
+Réponse du health check (200, ou 503 si la base est en panne) :
 
-🔸 4. PUT /api/pieces/{id}/
+```json
+{ "service": "pieces-service", "status": "UP", "database": "UP" }
+```
 
-Met à jour une pièce.
+## Règles
 
-🔸 5. DELETE /api/pieces/{id}/
-Supprime une pièce.
+- La référence est unique et sans espace.
+- Le prix de vente est supérieur ou égal au prix d'achat.
+- La suppression demande d'abord à StockService de supprimer le stock (`pieces/stock_client.py`). S'il ne répond pas, la
+  pièce est conservée et la réponse est 503.
 
-## 9. Architecture interne
-models.py
-
-Modèle principal :
-Piece (reference, nom, categorie, prix_achat, prix_vente)
-
- serializers.py
-Validation + sérialisation JSON.
-
- views.py
-.ListCreateAPIView
-.RetrieveUpdateDestroyAPIView
-.Filtrage + recherche intégrée
-
- urls.py
-Définition des routes REST :
-
-path('api/pieces/', PieceListCreateView.as_view()),
-path('api/pieces/<int:pk>/', PieceDetailView.as_view()),
+Tests : `python manage.py test`
