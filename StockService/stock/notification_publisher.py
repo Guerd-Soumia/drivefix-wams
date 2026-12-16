@@ -1,7 +1,10 @@
 from django.utils import timezone
 import json
+import logging
 import pika
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 #Config & connexion avec RabbitMQ
 RABBITMQ_HOST = getattr(settings, "RABBITMQ_HOST", "localhost")
@@ -17,6 +20,8 @@ def _get_connection():
         host=RABBITMQ_HOST,
         port=RABBITMQ_PORT,
         credentials=credentials,
+        socket_timeout=3,
+        stack_timeout=5,
     )
     return pika.BlockingConnection(params)
 
@@ -80,4 +85,8 @@ def check_and_send_stock_alert(stock):
         "timestamp": timezone.now().isoformat(),
     }
 
-    publish_stock_alert(alert_payload)
+    try:
+        publish_stock_alert(alert_payload)
+    except (pika.exceptions.AMQPError, OSError):
+        # RabbitMQ en panne : le mouvement reste enregistré, seule l'alerte est perdue.
+        logger.exception("Alerte de stock non envoyée à RabbitMQ")

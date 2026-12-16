@@ -11,6 +11,7 @@ from rest_framework.pagination import PageNumberPagination
 from .notification_publisher import check_and_send_stock_alert
 from rest_framework.permissions import  AllowAny 
 from .models import Stock, StockMovement
+from .permissions import IsAdmin
 from .serializers import (
     StockSerializer,
     StockMovementSerializer,
@@ -44,7 +45,7 @@ class StockListCreateView(APIView):
         piece_id = request.GET.get("piece_id")
         location = request.GET.get("location", "")
 
-        queryset = Stock.objects.all()
+        queryset = Stock.objects.order_by("id")
 
         if piece_id:
             queryset = queryset.filter(piece_id=piece_id)
@@ -105,6 +106,21 @@ class StockDetailView(APIView):
         stock = self.get_object(pk)
         stock.delete()
         return Response({"detail": "Stock supprimé"}, status=status.HTTP_204_NO_CONTENT)
+
+
+# --- Suppression du stock d'une pièce ---
+
+class StockByPieceView(APIView):
+    """
+    DELETE /api/stock/piece/<piece_id>/
+    Appelé par PiecesService quand une pièce est supprimée du catalogue.
+    Supprime toutes ses lignes de stock (et leurs mouvements, par cascade).
+    """
+    permission_classes = [IsAdmin]
+
+    def delete(self, request, piece_id):
+        Stock.objects.filter(piece_id=piece_id).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # --- Mouvement IN / OUT ---
@@ -174,7 +190,8 @@ class StockMovementCreateView(APIView):
                 new_quantity=stock.quantity,
                 comment=comment,
             )
-            check_and_send_stock_alert(stock)
+        # Après la transaction : l'alerte ne doit pas bloquer ni annuler le mouvement.
+        check_and_send_stock_alert(stock)
 
         return Response(
             {
