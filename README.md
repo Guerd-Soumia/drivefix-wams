@@ -93,6 +93,15 @@ traefik --configFile=infra/traefik/traefik.yml
 python run_local.py --traefik
 ```
 
+### Mode distribué (3 PC)
+Chaque PC a son dossier et son guide : voir [deploy/README.md](deploy/README.md).
+
+| PC | Contenu |
+| :--- | :--- |
+| 1 | Interface, Traefik, Consul, RabbitMQ, AuthService, PiecesService |
+| 2 | StockService |
+| 3 | NotificationService et consumer |
+
 ---
 
 ## Règles métier

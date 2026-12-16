@@ -49,6 +49,22 @@ graph TD
 
 ---
 
+## Fichiers de l'interface
+
+| Fichier | Rôle |
+| :--- | :--- |
+| `template/login.html`, `template/dashboard.html`, `template/app.html` | Connexion, menu, contenu des pages |
+| `static/theme.css` | Couleurs, polices, boutons, champs (communs) |
+| `static/style.css`, `static/dashboard.css` | Mise en page de la connexion et de l'application |
+| `js/app.js`, `js/login.js`, `js/auth.js` | Appels aux services |
+| `js/services.js` | Détection des services en panne |
+| `js/ui.js`, `js/icons.js` | Icônes et états des boutons (aucun appel aux services) |
+
+Ne pas renommer les `id` du HTML : le JavaScript les utilise. Après une modification du CSS ou du JS, augmenter
+`?v=2` dans `login.html` et `dashboard.html` pour que les navigateurs chargent la nouvelle version.
+
+---
+
 ## Services & Technologies
 
 | Service | Port | Rôle | Base de données |

@@ -35,6 +35,11 @@
           "method": "GET",
           "path": "/api/auth/health/"
         }
+      },
+      "distributed": {
+        "machine": "PC 1",
+        "container": "wams-auth",
+        "port": 8000
       }
     },
     {
@@ -73,6 +78,11 @@
           "method": "GET",
           "path": "/api/health/"
         }
+      },
+      "distributed": {
+        "machine": "PC 1",
+        "container": "wams-pieces",
+        "port": 8001
       }
     },
     {
@@ -99,6 +109,11 @@
           "method": "GET",
           "path": "/api/health/"
         }
+      },
+      "distributed": {
+        "machine": "PC 2",
+        "container": null,
+        "port": 8002
       }
     },
     {
@@ -125,6 +140,11 @@
           "method": "GET",
           "path": "/api/health/"
         }
+      },
+      "distributed": {
+        "machine": "PC 3",
+        "container": "wams-notification",
+        "port": 8003
       }
     },
     {
@@ -145,7 +165,46 @@
           "path": "dashboard.html",
           "description": "Dashboard après connexion"
         }
+      },
+      "distributed": {
+        "machine": "PC 1",
+        "container": "wams-ui",
+        "port": 5500
       }
+    }
+  ],
+  "infrastructure": [
+    {
+      "name": "traefik",
+      "machine": "PC 1",
+      "container": "wams-traefik",
+      "ports": {
+        "gateway": 8090,
+        "dashboard": 8091
+      }
+    },
+    {
+      "name": "consul",
+      "machine": "PC 1",
+      "container": "wams-consul",
+      "ports": {
+        "http": 8501
+      }
+    },
+    {
+      "name": "rabbitmq",
+      "machine": "PC 1",
+      "container": "wams-rabbitmq",
+      "ports": {
+        "amqp": 5673,
+        "dashboard": 15673
+      }
+    },
+    {
+      "name": "stock-alerts-consumer",
+      "machine": "PC 3",
+      "container": "wams-consumer",
+      "ports": {}
     }
   ]
 }
