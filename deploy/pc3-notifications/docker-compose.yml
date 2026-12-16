@@ -1,0 +1,47 @@
+# PC 3: 2 containers. Start with 3-start.bat
+name: wams-pc3
+
+x-notification: &notification
+  image: wams-notification
+  environment: &env
+    CONSUL_URL: http://${PC1_IP}:8501
+    ADVERTISE_ADDRESS: ${PC3_IP}
+    GATEWAY_URL: http://${PC1_IP}:8090
+    ALLOWED_HOSTS: localhost,127.0.0.1,${PC1_IP},${PC3_IP}
+    DB_PATH: /data/db.sqlite3
+    RABBITMQ_HOST: ${PC1_IP}
+    RABBITMQ_PORT: 5673
+    RABBITMQ_USER: ${RABBITMQ_USER}
+    RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+  volumes: ["notification:/data"]   # both containers share the same database
+  restart: unless-stopped
+
+services:
+  notification:    # the API the website reads
+    <<: *notification
+    build: { context: ../.., dockerfile: deploy/common/Dockerfile, args: { SERVICE: NotificationService } }
+    container_name: wams-notification
+    ports: ["8003:8003"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/api/health/')"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  consumer:        # reads alerts from RabbitMQ and saves them
+    <<: *notification
+    container_name: wams-consumer
+    working_dir: /app/NotificationService
+    command: python consumer.py
+    init: true
+    depends_on:
+      notification: { condition: service_healthy }   # the database must exist first
+
+volumes:
+  notification:
+
+# Fixed range: by default Docker can take 172.20.x.x, which iPhone hotspots also use.
+networks:
+  default:
+    ipam:
+      config: [{ subnet: 10.201.3.0/24 }]

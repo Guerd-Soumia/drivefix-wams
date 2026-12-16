@@ -1,0 +1,84 @@
+# PC 1: 6 containers. Start with 3-start.bat
+name: wams-pc1
+
+services:
+  consul:          # address book: where each service is, and whether it is alive
+    image: hashicorp/consul:1.19
+    container_name: wams-consul
+    command: agent -dev -client=0.0.0.0
+    ports: ["8501:8500"]
+    restart: unless-stopped
+
+  traefik:         # gateway: receives every /api/... request and sends it to the right service
+    image: traefik:v3.1
+    container_name: wams-traefik
+    command:
+      - --entrypoints.web.address=:8090
+      - --entrypoints.traefik.address=:8091
+      - --api.insecure=true
+      - --providers.consulcatalog.endpoint.address=consul:8500
+      - --providers.consulcatalog.exposedByDefault=false
+      - --providers.consulcatalog.refreshInterval=5s
+    ports: ["8090:8090", "127.0.0.1:8091:8091"]
+    depends_on: [consul]
+    restart: unless-stopped
+
+  rabbitmq:        # alert queue: StockService (PC 2) -> NotificationService (PC 3)
+    image: rabbitmq:3.13-management
+    container_name: wams-rabbitmq
+    hostname: wams-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports: ["5673:5672", "127.0.0.1:15673:15672"]
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
+    restart: unless-stopped
+
+  auth:
+    build: { context: ../.., dockerfile: deploy/common/Dockerfile, args: { SERVICE: AuthService } }
+    container_name: wams-auth
+    environment:
+      CONSUL_URL: http://consul:8500
+      ADVERTISE_ADDRESS: auth
+      ALLOWED_HOSTS: auth,traefik,localhost,127.0.0.1,${PC1_IP}
+      DB_PATH: /data/db.sqlite3
+    volumes: ["auth:/data"]
+    depends_on: [consul]
+    restart: unless-stopped
+
+  pieces:
+    build: { context: ../.., dockerfile: deploy/common/Dockerfile, args: { SERVICE: PiecesService } }
+    container_name: wams-pieces
+    environment:
+      CONSUL_URL: http://consul:8500
+      ADVERTISE_ADDRESS: pieces
+      GATEWAY_URL: http://traefik:8090
+      ALLOWED_HOSTS: pieces,traefik,localhost,127.0.0.1,${PC1_IP}
+      CORS_ORIGINS: http://${PC1_IP}:5500
+      DB_PATH: /data/db.sqlite3
+    volumes: ["pieces:/data"]
+    depends_on: [consul]
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: ../../UI
+      dockerfile_inline: |
+        FROM python:3.13-slim
+        COPY . /ui
+        CMD ["python", "-m", "http.server", "5500", "--directory", "/ui"]
+    container_name: wams-ui
+    init: true
+    ports: ["5500:5500"]
+    restart: unless-stopped
+
+volumes:
+  rabbitmq:
+  auth:
+  pieces:
+
+# Fixed range: by default Docker can take 172.20.x.x, which iPhone hotspots also use.
+networks:
+  default:
+    ipam:
+      config: [{ subnet: 10.201.1.0/24 }]
