@@ -1,6 +1,5 @@
 
-const API_BASE = "http://127.0.0.1:8090";   // Traefik
-// tous les appels rest assent par Traefik sur le port 8090.
+// API_BASE (config.js) : tous les appels REST passent par Traefik sur le port 8090.
 const API_PIECES = `${API_BASE}/api/pieces/`;
 const API_STOCK = `${API_BASE}/api/stock/`;
 const API_STOCK_MOVEMENT = `${API_BASE}/api/stock/movement/`;
@@ -8,9 +7,38 @@ const API_STOCK_HISTORY = `${API_BASE}/api/stock/movements/`;
 const API_NOTIFICATIONS = `${API_BASE}/api/notifications/`;
 const API_NOTIFICATIONS_MARK_READ = `${API_BASE}/api/notifications/mark-read/`;
 
+// Les API renvoient les listes page par page (pagination DRF).
+// Cette fonction lit toutes les pages et renvoie un objet utilisable comme la réponse de fetch.
+async function fetchAllPages(url, options) {
+    const results = [];
+    for (let page = 1; ; page++) {
+        const pageUrl = new URL(url);
+        pageUrl.searchParams.set("page_size", "100");
+        pageUrl.searchParams.set("page", page);
+
+        const resp = await fetch(pageUrl, options);
+        if (!resp.ok) return resp;
+
+        const data = await resp.json();
+        if (!Array.isArray(data.results)) {
+            return { ok: true, status: resp.status, json: async () => data };
+        }
+
+        results.push(...data.results);
+        if (!data.next) {
+            return {
+                ok: true,
+                status: resp.status,
+                json: async () => ({ count: data.count, results })
+            };
+        }
+    }
+}
+
 let currentEditedPieceId = null;
 let editPiecesCache = [];
 let templatesLoaded = false;
+let currentAction = 'dashboard';
 
 
 async function ensureTemplatesLoaded() {
@@ -18,7 +46,7 @@ async function ensureTemplatesLoaded() {
 
     try {
         // dashboard.html est dans /template/, app.html aussi
-        const resp = await fetch('app.html');
+        const resp = await fetch('app.html', { cache: 'no-cache' });
         if (!resp.ok) {
             console.error('Erreur chargement app.html', resp.status);
             return;
@@ -74,8 +102,13 @@ async function loadContent(action) {
     const title = document.getElementById('page-title');
     if (!place || !title) return;
 
+    currentAction = action;
     const content = await renderTemplate(action);
-    place.innerHTML = content;
+    if (currentAction !== action) return; // une autre page a été ouverte entre-temps
+    const down = downServices(action);
+    place.innerHTML = down.length ? renderServiceError(down) : content;
+    enhanceButtons(place);
+    markActivePage(action);
 
     const human = {
         'dashboard': 'Tableau de bord',
@@ -90,13 +123,14 @@ async function loadContent(action) {
         'notifications': "Notifications"
     };
     title.textContent = human[action] || 'Tableau de bord';
+    if (down.length) return;
 
     // Initialisation spécifique par page
     if (action === 'add-piece') {initAddPieceUI();}
     if (action === 'list-pieces') {
         loadPiecesList();
         const btn = document.getElementById("refresh-pieces");
-        btn.addEventListener("click", () => loadPiecesList());
+        onClickLoad(btn, document.getElementById("pieces-error"), loadPiecesList);
     }
     if (action === 'search-piece') {initSearchPieceUI();}
     if (action === 'edit-piece') {initEditPieceUI();}
@@ -118,7 +152,7 @@ async function loadPiecesList() {
     const token = localStorage.getItem("access");
 
     try {
-        const resp = await fetch(API_PIECES, {
+        const resp = await fetchAllPages(API_PIECES, {
             method: "GET",
             headers: {
                 "Authorization": "Bearer " + token
@@ -161,11 +195,11 @@ async function loadPiecesList() {
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 
-                <td>${piece.reference}</td>
-                <td>${piece.nom}</td>
+                <td class="nowrap">${piece.reference}</td>
+                <td class="strong">${piece.nom}</td>
                 <td>${piece.categorie}</td>
-                <td>${piece.prix_achat}</td>
-                <td>${piece.prix_vente}</td>
+                <td class="num">${piece.prix_achat}</td>
+                <td class="num">${piece.prix_vente}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -188,8 +222,7 @@ function initAddPieceUI() {
     successBox.textContent = "";
     errorBox.textContent = "";
 
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
+    onSubmit(form, errorBox, async () => {
         successBox.textContent = "";
         errorBox.textContent = "";
 
@@ -305,8 +338,7 @@ function initSearchPieceUI() {
 
     errorBox.textContent = "";
 
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
+    onSubmit(form, errorBox, async () => {
         errorBox.textContent = "";
 
         const query = input.value.trim();
@@ -341,7 +373,7 @@ async function searchPieces(query, tbody, errorBox) {
     const token = localStorage.getItem("access");
 
     try {
-        const resp = await fetch(`${API_PIECES}?search=${encodeURIComponent(query)}`, {
+        const resp = await fetchAllPages(`${API_PIECES}?search=${encodeURIComponent(query)}`, {
             method: "GET",
             headers: {
                 "Authorization": "Bearer " + token
@@ -380,11 +412,11 @@ async function searchPieces(query, tbody, errorBox) {
         pieces.forEach(piece => {
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${piece.reference}</td>
-                <td>${piece.nom}</td>
+                <td class="nowrap">${piece.reference}</td>
+                <td class="strong">${piece.nom}</td>
                 <td>${piece.categorie}</td>
-                <td>${piece.prix_achat}</td>
-                <td>${piece.prix_vente}</td>
+                <td class="num">${piece.prix_achat}</td>
+                <td class="num">${piece.prix_vente}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -394,6 +426,12 @@ async function searchPieces(query, tbody, errorBox) {
         errorBox.textContent = "Erreur réseau : impossible de contacter le serveur.";
         tbody.innerHTML = "";
     }
+}
+
+// Les boutons restent discrets tant qu'aucune pièce n'est choisie.
+function markEditButtons() {
+    document.querySelectorAll("#edit-piece-form button").forEach(btn =>
+        btn.classList.toggle("btn-waiting", !currentEditedPieceId));
 }
 
 function initEditPieceUI() {
@@ -410,14 +448,15 @@ function initEditPieceUI() {
     errorBox.textContent = "";
     currentEditedPieceId = null;
     editPiecesCache = [];
+    markEditButtons();
 
     // Charger la liste des pièces dans le select
     loadPiecesForEdit();
 
-    reloadBtn.addEventListener("click", () => {
+    onClickLoad(reloadBtn, errorBox, () => {
         successBox.textContent = "";
         errorBox.textContent = "";
-        loadPiecesForEdit();
+        return loadPiecesForEdit();
     });
 
     select.addEventListener("change", () => {
@@ -426,18 +465,19 @@ function initEditPieceUI() {
         const id = parseInt(select.value);
         if (!id) {
             currentEditedPieceId = null;
+            markEditButtons();
             form.reset();
             return;
         }
         const piece = editPiecesCache.find(p => p.id === id);
         if (piece) {
             currentEditedPieceId = piece.id;
+            markEditButtons();
             fillEditForm(piece);
         }
     });
 
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
+    onSubmit(form, errorBox, async () => {
         successBox.textContent = "";
         errorBox.textContent = "";
 
@@ -537,7 +577,7 @@ function initEditPieceUI() {
         }
     });
 
-    deleteBtn.addEventListener("click", async () => {
+    deleteBtn.addEventListener("click", () => runButton(deleteBtn, async () => {
         successBox.textContent = "";
         errorBox.textContent = "";
 
@@ -547,7 +587,7 @@ function initEditPieceUI() {
         }
 
         const confirmDelete = window.confirm(
-            "Êtes-vous sûr de vouloir supprimer cette pièce ? Cette action est définitive."
+            "Êtes-vous sûr de vouloir supprimer cette pièce ? Son stock et l'historique de ses mouvements seront aussi supprimés. Cette action est définitive."
         );
         if (!confirmDelete) return;
 
@@ -566,8 +606,10 @@ function initEditPieceUI() {
             });
 
             if (!resp.ok && resp.status !== 204) {
+                const data = await resp.json().catch(() => null);
+                const detail = data && data.detail ? ` (${data.detail})` : "";
                 errorBox.textContent =
-                    "Erreur lors de la suppression de la pièce. Code: " + resp.status;
+                    "Erreur lors de la suppression de la pièce. Code: " + resp.status + detail;
                 return;
             }
 
@@ -584,6 +626,7 @@ function initEditPieceUI() {
                 p => p.id !== currentEditedPieceId
             );
             currentEditedPieceId = null;
+            markEditButtons();
             sel.value = "";
             document.getElementById("edit-piece-form").reset();
 
@@ -592,7 +635,7 @@ function initEditPieceUI() {
             errorBox.textContent =
                 "Erreur réseau : impossible de contacter le serveur.";
         }
-    });
+    }, () => errorBox.textContent ? "fail" : successBox.textContent ? "done" : "idle"));
 }
 
 async function loadPiecesForEdit() {
@@ -606,7 +649,7 @@ async function loadPiecesForEdit() {
     const token = localStorage.getItem("access");
 
     try {
-        const resp = await fetch(API_PIECES, {
+        const resp = await fetchAllPages(API_PIECES, {
             method: "GET",
             headers: {
                 "Authorization": "Bearer " + token
@@ -671,9 +714,7 @@ function initStockUI() {
     loadStock(tbody, errorBox);
 
     if (refreshBtn) {
-        refreshBtn.addEventListener("click", () => {
-            loadStock(tbody, errorBox);
-        });
+        onClickLoad(refreshBtn, errorBox, () => loadStock(tbody, errorBox));
     }
 }
 
@@ -692,13 +733,13 @@ async function loadStock(tbody, errorBox) {
         //  - la liste des pièces (pour avoir id -> nom)
         //  - le stock
         const [respPieces, respStock] = await Promise.all([
-            fetch(API_PIECES, {
+            fetchAllPages(API_PIECES, {
                 method: "GET",
                 headers: {
                     "Authorization": token ? "Bearer " + token : undefined
                 }
-            }),
-            fetch(API_STOCK, {
+            }).catch(() => UNAVAILABLE),
+            fetchAllPages(API_STOCK, {
                 method: "GET",
                 headers: {
                     "Authorization": token ? "Bearer " + token : undefined
@@ -777,12 +818,12 @@ async function loadStock(tbody, errorBox) {
 
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${pieceName}</td>
+                <td class="strong">${pieceName}</td>
                 <td>${location || "-"}</td>
-                <td>${quantity}</td>
-                <td>${minQuantity}</td>
-                <td>${statut}</td>
-                <td>${lastUpdatedStr}</td>
+                <td class="num">${quantity}</td>
+                <td class="num">${minQuantity}</td>
+                <td>${tag(belowMin ? "warning" : "success", statut)}</td>
+                <td class="nowrap">${lastUpdatedStr}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -810,14 +851,13 @@ function initMoveInUI() {
     // charger la liste des pièces dans le select
     loadPiecesForMoveIn(select, errorBox);
 
-    reloadBtn.addEventListener("click", () => {
+    onClickLoad(reloadBtn, errorBox, () => {
         successBox.textContent = "";
         errorBox.textContent = "";
-        loadPiecesForMoveIn(select, errorBox);
+        return loadPiecesForMoveIn(select, errorBox);
     });
 
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
+    onSubmit(form, errorBox, async () => {
         successBox.textContent = "";
         errorBox.textContent = "";
 
@@ -916,7 +956,7 @@ async function loadPiecesForMoveIn(select, errorBox) {
     const token = localStorage.getItem("access");
 
     try {
-        const resp = await fetch(API_PIECES, {
+        const resp = await fetchAllPages(API_PIECES, {
             method: "GET",
             headers: {
                 "Authorization": "Bearer " + token
@@ -978,14 +1018,13 @@ function initMoveOutUI() {
     // On réutilise la même fonction que pour l'IN pour charger les pièces
     loadPiecesForMoveIn(select, errorBox);
 
-    reloadBtn.addEventListener("click", () => {
+    onClickLoad(reloadBtn, errorBox, () => {
         successBox.textContent = "";
         errorBox.textContent = "";
-        loadPiecesForMoveIn(select, errorBox);
+        return loadPiecesForMoveIn(select, errorBox);
     });
 
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
+    onSubmit(form, errorBox, async () => {
         successBox.textContent = "";
         errorBox.textContent = "";
 
@@ -1073,6 +1112,12 @@ function initMoveOutUI() {
     });
 }
 
+function movementTag(type) {
+    if (type === "IN") return tag("success", icon("in") + type);
+    if (type === "OUT") return tag("info", icon("out") + type);
+    return type;
+}
+
 async function loadStockHistory(tbody, errorBox) {
     tbody.innerHTML = `
         <tr>
@@ -1088,13 +1133,13 @@ async function loadStockHistory(tbody, errorBox) {
         //  - la liste des pièces (id -> nom)
         //  - l'historique des mouvements
         const [respPieces, respHistory] = await Promise.all([
-            fetch(API_PIECES, {
+            fetchAllPages(API_PIECES, {
                 method: "GET",
                 headers: {
                     "Authorization": token ? "Bearer " + token : undefined
                 }
-            }),
-            fetch(API_STOCK_HISTORY, {
+            }).catch(() => UNAVAILABLE),
+            fetchAllPages(API_STOCK_HISTORY, {
                 method: "GET",
                 headers: {
                     "Authorization": token ? "Bearer " + token : undefined
@@ -1177,10 +1222,10 @@ async function loadStockHistory(tbody, errorBox) {
 
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${dateStr}</td>
-                <td>${mtype}</td>
-                <td>${pieceName}</td>
-                <td>${qty}</td>
+                <td class="nowrap">${dateStr}</td>
+                <td>${movementTag(mtype)}</td>
+                <td class="strong">${pieceName}</td>
+                <td class="num">${qty}</td>
                 <td>${location || "-"}</td>
                 <td>${description}</td>
             `;
@@ -1205,9 +1250,7 @@ function initHistoryUI() {
     loadStockHistory(tbody, errorBox);
 
     if (refreshBtn) {
-        refreshBtn.addEventListener("click", () => {
-            loadStockHistory(tbody, errorBox);
-        });
+        onClickLoad(refreshBtn, errorBox, () => loadStockHistory(tbody, errorBox));
     }
 }
 
@@ -1232,15 +1275,24 @@ function initNotificationsUI() {
     loadNotifications(tbody, errorBox);
 
     if (refreshBtn) {
-        refreshBtn.addEventListener("click", () => {
-            loadNotifications(tbody, errorBox);
-        });
+        onClickLoad(refreshBtn, errorBox, () => loadNotifications(tbody, errorBox));
     }
 
     if (markReadBtn) {
-        markReadBtn.addEventListener("click", async () => {
+        // Le bouton suit la sélection : discret si elle est vide, sinon il affiche le nombre
+        const showSelection = () => {
+            const count = tbody.querySelectorAll(".notif-checkbox:checked").length;
+            markReadBtn.classList.toggle("btn-waiting", count === 0);
+            setButtonLabel(markReadBtn, count ? `Marquer comme lues (${count})` : "Marquer comme lues");
+        };
+        showSelection();
+        tbody.addEventListener("change", showSelection);
+        new MutationObserver(showSelection).observe(tbody, { childList: true });
+
+        onClickLoad(markReadBtn, errorBox, async () => {
             await markSelectedNotificationsAsRead(tbody, errorBox);
-            await loadNotifications(tbody, errorBox);
+            // En cas d'erreur, on garde le message et la sélection
+            if (!errorBox.textContent) await loadNotifications(tbody, errorBox);
         });
     }
 }
@@ -1265,12 +1317,12 @@ async function loadNotifications(tbody, errorBox) {
                     "Content-Type": "application/json"
                 }
             }),
-            fetch(API_PIECES, {
+            fetchAllPages(API_PIECES, {
                 method: "GET",
                 headers: {
                     "Authorization": token ? "Bearer " + token : undefined
                 }
-            })
+            }).catch(() => UNAVAILABLE)
         ]);
 
         const notifData = await respNotif.json().catch(() => null);
@@ -1337,13 +1389,14 @@ async function loadNotifications(tbody, errorBox) {
                 <td>
                     <input type="checkbox"
                            class="notif-checkbox"
+                           aria-label="Sélectionner cette notification"
                            value="${notif.id}">
                 </td>
-                <td>${formatIsoDate(notif.created_at)}</td>
-                <td>${notif.level}</td>
-                <td>${pieceLabel}</td>
+                <td class="nowrap">${formatIsoDate(notif.created_at)}</td>
+                <td>${tag(notif.level === "LOW" ? "warning" : "danger", notif.level)}</td>
+                <td class="strong">${pieceLabel}</td>
                 <td>${notif.location || "-"}</td>
-                <td>${notif.quantity ?? "-"} / ${notif.min_quantity ?? "-"}</td>
+                <td class="num">${notif.quantity ?? "-"} / ${notif.min_quantity ?? "-"}</td>
                 <td>${notif.message || ""}</td>
             `;
             tbody.appendChild(tr);
@@ -1412,9 +1465,7 @@ function initDashboardUI() {
     loadDashboardData(errorBox, mvtTbody);
 
     if (refreshBtn) {
-        refreshBtn.addEventListener("click", () => {
-            loadDashboardData(errorBox, mvtTbody);
-        });
+        onClickLoad(refreshBtn, errorBox, () => loadDashboardData(errorBox, mvtTbody));
     }
 }
 
@@ -1435,38 +1486,19 @@ async function loadDashboardData(errorBox, mvtTbody) {
   if (!isAdmin && notifCard) notifCard.style.display = "none";
 
   try {
-    // 1) Construire les requêtes sans notifications par défaut
-    const requests = [
-      fetch(API_PIECES, {
-        headers: { "Authorization": token ? "Bearer " + token : undefined }
-      }),
-      fetch(API_STOCK, {
-        headers: { "Authorization": token ? "Bearer " + token : undefined }
-      }),
-      fetch(API_STOCK_HISTORY, {
-        headers: { "Authorization": token ? "Bearer " + token : undefined }
-      })
-    ];
+    // 1) Chaque service est interrogé séparément : une panne ne bloque pas les autres
+    const headers = { "Authorization": token ? "Bearer " + token : undefined };
+    const ask = (key, request) =>
+      SERVICES[key].up ? request().catch(() => UNAVAILABLE) : Promise.resolve(UNAVAILABLE);
 
-    // 2) Ajouter notifications uniquement pour admin
-    if (isAdmin) {
-      requests.splice(2, 0,
-        fetch(`${API_NOTIFICATIONS}?status=UNREAD`, {
-          headers: { "Authorization": token ? "Bearer " + token : undefined }
-        })
-      );
-    }
-
-    // 3) Exécuter les requêtes
-    const responses = await Promise.all(requests);
-
-    // 4) Remapper les réponses selon le rôle
-    let respPieces, respStock, respNotif, respMov;
-    if (isAdmin) {
-      [respPieces, respStock, respNotif, respMov] = responses;
-    } else {
-      [respPieces, respStock, respMov] = responses;
-    }
+    const [respPieces, respStock, respNotif, respMov] = await Promise.all([
+      ask("pieces", () => fetchAllPages(API_PIECES, { headers })),
+      ask("stock", () => fetchAllPages(API_STOCK, { headers })),
+      isAdmin
+        ? ask("notifications", () => fetch(`${API_NOTIFICATIONS}?status=UNREAD`, { headers }))
+        : UNAVAILABLE,
+      ask("stock", () => fetch(API_STOCK_HISTORY, { headers }))
+    ]);
 
     const piecesData = await respPieces.json().catch(() => null);
     const stockData  = await respStock.json().catch(() => null);
@@ -1497,15 +1529,25 @@ async function loadDashboardData(errorBox, mvtTbody) {
       : 0;
 
     // ---- Maj des cartes ----
-    document.getElementById("dash-total-pieces").textContent = totalPieces;
-    document.getElementById("dash-total-stock").textContent = stockItems;
-    document.getElementById("dash-low-stock").textContent = lowCount;
-    document.getElementById("dash-zero-stock").textContent = zeroCount;
+    const setCard = (id, resp, value) => {
+      const el = document.getElementById(id);
+      el.textContent = resp.ok ? value : "Indisponible";
+      const card = el.closest(".dash-card");
+      card.classList.toggle("dash-card-off", !resp.ok);
+      card.classList.toggle("dash-card-zero", value === 0); // rien à signaler : pas de couleur d'alerte
+    };
+    setCard("dash-total-pieces", respPieces, totalPieces);
+    setCard("dash-total-stock", respStock, stockItems);
+    setCard("dash-low-stock", respStock, lowCount);
+    setCard("dash-zero-stock", respStock, zeroCount);
+
+    const down = Object.values(SERVICES).filter(s => !s.up).map(s => s.name);
+    if (down.length) errorBox.textContent = "Service indisponible : " + down.join(", ");
 
     // Mettre à jour la carte notif uniquement si admin ET si l’élément existe
     const notifEl = document.getElementById("dash-unread-notif");
     if (isAdmin && notifEl) {
-      notifEl.textContent = unreadNotif;
+      setCard("dash-unread-notif", respNotif, unreadNotif);
     }
 
     // ---- Dictionnaire id -> "Ref — Nom" pour afficher les mouvements ----
@@ -1525,7 +1567,13 @@ async function loadDashboardData(errorBox, mvtTbody) {
 
     movements = movements.slice(0, 5);
 
-    if (movements.length === 0) {
+    if (!respMov.ok) {
+      mvtTbody.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align:center;">${SERVICES.stock.name} ne répond pas.</td>
+        </tr>
+      `;
+    } else if (movements.length === 0) {
       mvtTbody.innerHTML = `
         <tr>
           <td colspan="5" style="text-align:center;">Aucun mouvement enregistré.</td>
@@ -1548,10 +1596,10 @@ async function loadDashboardData(errorBox, mvtTbody) {
 
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td>${dateStr}</td>
-          <td>${(mvt.movement_type || "").toUpperCase()}</td>
-          <td>${pieceLabel}</td>
-          <td>${mvt.quantity ?? "-"}</td>
+          <td class="nowrap">${dateStr}</td>
+          <td>${movementTag((mvt.movement_type || "").toUpperCase())}</td>
+          <td class="strong">${pieceLabel}</td>
+          <td class="num">${mvt.quantity ?? "-"}</td>
           <td>${mvt.location || "-"}</td>
         `;
         mvtTbody.appendChild(tr);
@@ -1584,6 +1632,13 @@ document.addEventListener('DOMContentLoaded', function () {
         await loadContent(action);
     });
 
-    
-    loadContent('dashboard');
+        // L'état des services est connu avant le premier affichage
+    checkServices(() => {}).then(() => loadContent(currentAction));
+
+    watchServices(changed => {
+        if (changed.includes("auth") && SERVICES.auth.up) applyBasicProtection();
+        const needed = PAGE_SERVICES[currentAction];
+        // Page concernée (ou tableau de bord) : on la recharge. Les autres ne bougent pas.
+        if (!needed || needed.some(key => changed.includes(key))) loadContent(currentAction);
+    });
 });

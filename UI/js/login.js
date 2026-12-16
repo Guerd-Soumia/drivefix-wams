@@ -1,10 +1,7 @@
-document.getElementById("loginForm").addEventListener("submit", async function(e) {
-    e.preventDefault();
-
+onSubmit(document.getElementById("loginForm"), document.getElementById("error"), async function() {
     const username = document.getElementById("username").value.trim();
     const password = document.getElementById("password").value;
     const errorBox = document.getElementById("error");
-    const API_BASE = "http://127.0.0.1:8090";  // Traefik
 
     errorBox.textContent = '';
     

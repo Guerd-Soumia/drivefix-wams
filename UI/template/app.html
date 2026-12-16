@@ -6,7 +6,7 @@
         <h3>Tableau de bord</h3>
         <p class="dashboard-subtitle">Vue d'ensemble rapide du stock.</p>
 
-        <div id="dash-error" class="msg-error"></div>
+        <div id="dash-error" class="msg-error" role="alert"></div>
 
         <!-- CARTES STATS -->
         <div class="dash-cards">
@@ -40,16 +40,17 @@
         <div class="dash-section">
             <div class="dash-section-header">
                 <h4>Derniers mouvements de stock</h4>
-                <button id="dash-refresh" class="btn-secondary">Actualiser</button>
+                <button type="button" id="dash-refresh" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Actualiser</button>
             </div>
 
+            <div class="table-wrap">
             <table class="pieces-table">
                 <thead>
                     <tr>
                         <th>Date</th>
                         <th>Type</th>
                         <th>Pièce</th>
-                        <th>Qté</th>
+                        <th class="num">Qté</th>
                         <th>Emplacement</th>
                     </tr>
                 </thead>
@@ -61,6 +62,7 @@
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 </template>
@@ -72,8 +74,8 @@
                 <p>Créer une nouvelle pièce dans le catalogue.</p>
             </div>
 
-            <div id="add-piece-success" class="msg-success"></div>
-            <div id="add-piece-error" class="msg-error"></div>
+            <div id="add-piece-success" class="msg-success" role="status"></div>
+            <div id="add-piece-error" class="msg-error" role="alert"></div>
 
             <form id="add-piece-form" class="add-piece-form">
                 <div class="form-row">
@@ -106,8 +108,8 @@
                 </div>
 
                 <div class="form-actions">
-                    <button type="submit" class="btn-primary">Enregistrer la pièce</button>
-                    <button type="reset" class="btn-secondary">Réinitialiser</button>
+                    <button type="submit" class="btn-primary" data-icon="add" data-busy="Enregistrement…" data-done="Enregistré" data-fail="Non enregistré">Enregistrer la pièce</button>
+                    <button type="reset" class="btn-secondary" data-icon="reset">Réinitialiser</button>
                 </div>
 
                 <p class="small-note">
@@ -123,12 +125,13 @@
            <h3>Liste des pièces</h3>
            <p>Catalogue complet des pièces enregistrées.</p>
 
-          <div id="pieces-error" class="msg-error"></div>
+          <div id="pieces-error" class="msg-error" role="alert"></div>
 
           <div class="list-actions">
-            <button id="refresh-pieces" class="btn-secondary">Actualiser</button>
+            <button type="button" id="refresh-pieces" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Actualiser</button>
           </div>
 
+         <div class="table-wrap">
          <table class="pieces-table">
             <thead>
                 <tr>
@@ -136,14 +139,15 @@
                     <th>Référence</th>
                     <th>Nom</th>
                     <th>Catégorie</th>
-                    <th>Prix achat</th>
-                    <th>Prix vente</th>
+                    <th class="num">Prix achat</th>
+                    <th class="num">Prix vente</th>
                 </tr>
             </thead>
             <tbody id="pieces-table-body">
                 <tr><td colspan="5" style="text-align:center;">Chargement...</td></tr>
             </tbody>
          </table>
+         </div>
         </div>
 </template>
 
@@ -159,20 +163,21 @@
                   class="search-input"
                   placeholder="Ex: FHM, filtre, entretien..."
                 />
-               <button type="submit" class="btn-primary">Rechercher</button>
-               <button type="button" id="search-piece-reset" class="btn-secondary">Réinitialiser</button>
+               <button type="submit" class="btn-primary" data-icon="search" data-busy="Recherche…" data-done="Terminé" data-fail="Échec">Rechercher</button>
+               <button type="button" id="search-piece-reset" class="btn-secondary" data-icon="reset">Réinitialiser</button>
             </form>
 
-            <div id="search-piece-error" class="msg-error"></div>
+            <div id="search-piece-error" class="msg-error" role="alert"></div>
 
+            <div class="table-wrap">
             <table class="pieces-table">
                <thead>
                   <tr>
                     <th>Référence</th>
                     <th>Nom</th>
                     <th>Catégorie</th>
-                    <th>Prix achat</th>
-                    <th>Prix vente</th>
+                    <th class="num">Prix achat</th>
+                    <th class="num">Prix vente</th>
                   </tr>
                </thead>
                <tbody id="search-piece-tbody">
@@ -183,6 +188,7 @@
                 </tr>
                </tbody>
            </table>
+            </div>
        </div>
 </template>
 
@@ -193,16 +199,16 @@
             <p>Choisissez une pièce, modifiez ses informations ou supprimez-la.</p>
         </div>
 
-        <div id="edit-piece-success" class="msg-success"></div>
-        <div id="edit-piece-error" class="msg-error"></div>
+        <div id="edit-piece-success" class="msg-success" role="status"></div>
+        <div id="edit-piece-error" class="msg-error" role="alert"></div>
 
         <div class="form-group">
             <label for="edit-piece-select">Sélectionner une pièce</label>
-            <div style="display:flex; gap:8px;">
+            <div class="select-row">
                 <select id="edit-piece-select" class="select-piece">
                     <option value="">-- Choisir une pièce --</option>
                 </select>
-                <button id="edit-piece-reload" class="btn-secondary">Recharger</button>
+                <button type="button" id="edit-piece-reload" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Recharger</button>
             </div>
         </div>
 
@@ -237,8 +243,8 @@
             </div>
 
             <div class="form-actions">
-                <button type="submit" class="btn-primary">Enregistrer les modifications</button>
-                <button type="button" id="edit-piece-delete" class="btn-danger">Supprimer la pièce</button>
+                <button type="submit" class="btn-primary" data-icon="save" data-busy="Enregistrement…" data-done="Enregistré" data-fail="Non enregistré">Enregistrer les modifications</button>
+                <button type="button" id="edit-piece-delete" class="btn-danger" data-icon="trash" data-busy="Suppression…" data-done="Supprimée" data-fail="Non supprimée">Supprimer la pièce</button>
             </div>
 
             <p class="small-note">
@@ -254,19 +260,20 @@
         <h3>Stock disponible</h3>
         <p>Quantités en stock par pièce et par emplacement.</p>
 
-        <div id="stock-error" class="msg-error"></div>
+        <div id="stock-error" class="msg-error" role="alert"></div>
 
         <div class="list-actions">
-            <button id="stock-refresh" class="btn-secondary">Actualiser</button>
+            <button type="button" id="stock-refresh" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Actualiser</button>
         </div>
 
+        <div class="table-wrap">
         <table class="pieces-table">
             <thead>
                 <tr>
                     <th>pièce</th>
                     <th>Emplacement</th>
-                    <th>Quantité</th>
-                    <th>Seuil min.</th>
+                    <th class="num">Quantité</th>
+                    <th class="num">Seuil min.</th>
                     <th>Statut</th>
                     <th>Dernière mise à jour</th>
                 </tr>
@@ -277,6 +284,7 @@
                 </tr>
             </tbody>
         </table>
+        </div>
     </div>
 </template>
 
@@ -287,16 +295,16 @@
             <p>Enregistrer une entrée de stock pour une pièce.</p>
         </div>
 
-        <div id="movein-success" class="msg-success"></div>
-        <div id="movein-error" class="msg-error"></div>
+        <div id="movein-success" class="msg-success" role="status"></div>
+        <div id="movein-error" class="msg-error" role="alert"></div>
 
         <div class="form-group">
             <label for="movein-piece-select">Pièce</label>
-            <div style="display:flex; gap:8px;">
+            <div class="select-row">
                 <select id="movein-piece-select" class="select-piece">
                     <option value="">-- Choisir une pièce --</option>
                 </select>
-                <button id="movein-reload" class="btn-secondary">Recharger</button>
+                <button type="button" id="movein-reload" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Recharger</button>
             </div>
         </div>
 
@@ -325,7 +333,7 @@
             </div>
 
             <div class="form-actions">
-                <button type="submit" class="btn-primary">Enregistrer le mouvement</button>
+                <button type="submit" class="btn-primary" data-icon="in" data-busy="Enregistrement…" data-done="Enregistré" data-fail="Non enregistré">Enregistrer le mouvement</button>
             </div>
 
             <p class="small-note">
@@ -342,16 +350,16 @@
             <p>Enregistrer une sortie de stock pour une pièce.</p>
         </div>
 
-        <div id="moveout-success" class="msg-success"></div>
-        <div id="moveout-error" class="msg-error"></div>
+        <div id="moveout-success" class="msg-success" role="status"></div>
+        <div id="moveout-error" class="msg-error" role="alert"></div>
 
         <div class="form-group">
             <label for="moveout-piece-select">Pièce</label>
-            <div style="display:flex; gap:8px;">
+            <div class="select-row">
                 <select id="moveout-piece-select" class="select-piece">
                     <option value="">-- Choisir une pièce --</option>
                 </select>
-                <button id="moveout-reload" class="btn-secondary">Recharger</button>
+                <button type="button" id="moveout-reload" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Recharger</button>
             </div>
         </div>
 
@@ -374,7 +382,7 @@
             </div>
 
             <div class="form-actions">
-                <button type="submit" class="btn-primary">Enregistrer le mouvement</button>
+                <button type="submit" class="btn-primary" data-icon="out" data-busy="Enregistrement…" data-done="Enregistré" data-fail="Non enregistré">Enregistrer le mouvement</button>
             </div>
 
             <p class="small-note">
@@ -390,19 +398,20 @@
         <h3>Historique des mouvements</h3>
         <p>Liste des mouvements d'entrée et de sortie de stock.</p>
 
-        <div id="history-error" class="msg-error"></div>
+        <div id="history-error" class="msg-error" role="alert"></div>
 
         <div class="list-actions">
-            <button id="history-refresh" class="btn-secondary">Actualiser</button>
+            <button type="button" id="history-refresh" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Actualiser</button>
         </div>
 
+        <div class="table-wrap">
         <table class="pieces-table">
             <thead>
                 <tr>
                     <th>Date</th>
                     <th>Type</th>
                     <th>pièce</th>
-                    <th>Quantité</th>
+                    <th class="num">Quantité</th>
                     <th>Emplacement</th>
                     <th>Description</th>
                 </tr>
@@ -415,6 +424,7 @@
                 </tr>
             </tbody>
         </table>
+        </div>
     </div>
 </template>
 
@@ -423,22 +433,23 @@
         <h3>Notifications stock</h3>
         <p>Alerte stock bas (LOW) ou stock épuisé (ZERO / RESTOCKAGE).</p>
 
-        <div id="notif-error" class="msg-error"></div>
+        <div id="notif-error" class="msg-error" role="alert"></div>
 
         <div class="list-actions">
-            <button id="notif-refresh" class="btn-secondary">Actualiser</button>
-            <button id="notif-markread" class="btn-primary">Marquer comme lues</button>
+            <button type="button" id="notif-refresh" class="btn-secondary" data-icon="refresh" data-busy="En cours…" data-done="À jour" data-fail="Échec">Actualiser</button>
+            <button type="button" id="notif-markread" class="btn-primary" data-icon="read" data-busy="Envoi…" data-done="Marquées lues" data-fail="Non envoyé">Marquer comme lues</button>
         </div>
 
+        <div class="table-wrap">
         <table class="pieces-table">
             <thead>
                 <tr>
-                    <th></th>
+                    <th aria-label="Sélection"></th>
                     <th>Date</th>
                     <th>Niveau</th>
                     <th>Pièce</th>
                     <th>Emplacement</th>
-                    <th>Qté / Min</th>
+                    <th class="num">Qté / Min</th>
                     <th>Message</th>
                 </tr>
             </thead>
@@ -450,5 +461,6 @@
                 </tr>
             </tbody>
         </table>
+        </div>
     </div>
 </template>

@@ -1,5 +1,5 @@
 /* CONFIG */
-const API_ME = "http://127.0.0.1:8090/api/auth/me/";  // URL complète, via Traefik
+const API_ME = `${API_BASE}/api/auth/me/`;  // via Traefik
 const LOGIN_PAGE = "login.html";
 
 
@@ -27,7 +27,7 @@ async function logoutAndRedirect() {
 
   try {
     if (refresh) {
-      await fetch("http://127.0.0.1:8090/api/auth/logout/", {
+      await fetch(`${API_BASE}/api/auth/logout/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh })
@@ -81,11 +81,12 @@ async function applyBasicProtection() {
             }
         });
 
-        if (!resp.ok) {
-            console.log("Erreur API ME");
+        if (resp.status === 401 || resp.status === 403) {
+            console.log("Session refusée");
             logoutAndRedirect();
             return;
         }
+        if (!resp.ok) throw new Error("AuthService: " + resp.status);
 
         const user = await resp.json();
 
@@ -99,8 +100,11 @@ async function applyBasicProtection() {
         showElementsByRole(role);
 
     } catch (e) {
-        console.log("Erreur réseau:", e);
-        logoutAndRedirect();
+        // AuthService en panne : on garde la session, le token est encore valide.
+        console.log("AuthService indisponible:", e);
+        const role = localStorage.getItem("role") || "";
+        document.getElementById("user-info").textContent = `${role} — AuthService indisponible`;
+        showElementsByRole(role);
     }
 }
 
