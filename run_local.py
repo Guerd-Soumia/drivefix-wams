@@ -52,7 +52,10 @@ class Gateway(BaseHTTPRequestHandler):
 
 def main():
     for folder, _ in SERVICES.values():
+        new_database = not (ROOT / folder / "db.sqlite3").exists()
         subprocess.run([PY, "manage.py", "migrate", "-v", "0"], cwd=ROOT / folder, check=True)
+        if new_database and folder != "AuthService":  # same starting data for everyone
+            subprocess.run([PY, "manage.py", "loaddata", "initial_data"], cwd=ROOT / folder, check=True)
     subprocess.run([PY, "manage.py", "shell", "-c", CREATE_ADMIN], cwd=ROOT / "AuthService", check=True)
 
     use_traefik = "--traefik" in sys.argv

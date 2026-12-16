@@ -1,0 +1,333 @@
+[
+ {
+  "model": "stock.stock",
+  "pk": 3,
+  "fields": {
+   "piece_id": 3,
+   "quantity": 25,
+   "min_quantity": 8,
+   "location": "A-02",
+   "last_updated": "2026-12-16T04:12:11.496Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 5,
+  "fields": {
+   "piece_id": 5,
+   "quantity": 16,
+   "min_quantity": 5,
+   "location": "C-01",
+   "last_updated": "2026-12-16T04:12:15.749Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 6,
+  "fields": {
+   "piece_id": 6,
+   "quantity": 12,
+   "min_quantity": 4,
+   "location": "C-02",
+   "last_updated": "2026-12-16T04:12:12.747Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 7,
+  "fields": {
+   "piece_id": 7,
+   "quantity": 2,
+   "min_quantity": 3,
+   "location": "D-01",
+   "last_updated": "2026-12-16T04:12:16.165Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 8,
+  "fields": {
+   "piece_id": 8,
+   "quantity": 5,
+   "min_quantity": 2,
+   "location": "D-02",
+   "last_updated": "2026-12-16T04:12:13.597Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 9,
+  "fields": {
+   "piece_id": 9,
+   "quantity": 9,
+   "min_quantity": 4,
+   "location": "E-01",
+   "last_updated": "2026-12-16T06:09:07.430Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 10,
+  "fields": {
+   "piece_id": 10,
+   "quantity": 12,
+   "min_quantity": 5,
+   "location": "E-02",
+   "last_updated": "2026-12-16T04:12:17.019Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 11,
+  "fields": {
+   "piece_id": 11,
+   "quantity": 10,
+   "min_quantity": 3,
+   "location": "E-03",
+   "last_updated": "2026-12-16T04:51:54.831Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 12,
+  "fields": {
+   "piece_id": 12,
+   "quantity": 8,
+   "min_quantity": 2,
+   "location": "E-04",
+   "last_updated": "2026-12-16T04:51:55.235Z"
+  }
+ },
+ {
+  "model": "stock.stock",
+  "pk": 13,
+  "fields": {
+   "piece_id": 13,
+   "quantity": 18,
+   "min_quantity": 5,
+   "location": "A-03",
+   "last_updated": "2026-12-16T04:51:55.679Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 6,
+  "fields": {
+   "stock": 3,
+   "movement_type": "IN",
+   "quantity": 25,
+   "previous_quantity": 0,
+   "new_quantity": 25,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:12:11.498Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 8,
+  "fields": {
+   "stock": 5,
+   "movement_type": "IN",
+   "quantity": 20,
+   "previous_quantity": 0,
+   "new_quantity": 20,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:12:12.339Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 9,
+  "fields": {
+   "stock": 6,
+   "movement_type": "IN",
+   "quantity": 12,
+   "previous_quantity": 0,
+   "new_quantity": 12,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:12:12.747Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 10,
+  "fields": {
+   "stock": 7,
+   "movement_type": "IN",
+   "quantity": 8,
+   "previous_quantity": 0,
+   "new_quantity": 8,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:12:13.163Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 11,
+  "fields": {
+   "stock": 8,
+   "movement_type": "IN",
+   "quantity": 5,
+   "previous_quantity": 0,
+   "new_quantity": 5,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:12:13.599Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 12,
+  "fields": {
+   "stock": 9,
+   "movement_type": "IN",
+   "quantity": 10,
+   "previous_quantity": 0,
+   "new_quantity": 10,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:12:14.001Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 13,
+  "fields": {
+   "stock": 10,
+   "movement_type": "IN",
+   "quantity": 15,
+   "previous_quantity": 0,
+   "new_quantity": 15,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:12:14.415Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 15,
+  "fields": {
+   "stock": 5,
+   "movement_type": "OUT",
+   "quantity": 4,
+   "previous_quantity": 20,
+   "new_quantity": 16,
+   "comment": "Vente garage partenaire",
+   "created_at": "2026-12-16T04:12:15.753Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 16,
+  "fields": {
+   "stock": 7,
+   "movement_type": "OUT",
+   "quantity": 6,
+   "previous_quantity": 8,
+   "new_quantity": 2,
+   "comment": "Vente client",
+   "created_at": "2026-12-16T04:12:16.167Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 18,
+  "fields": {
+   "stock": 10,
+   "movement_type": "OUT",
+   "quantity": 3,
+   "previous_quantity": 15,
+   "new_quantity": 12,
+   "comment": "Consommation atelier",
+   "created_at": "2026-12-16T04:12:17.021Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 19,
+  "fields": {
+   "stock": 11,
+   "movement_type": "IN",
+   "quantity": 10,
+   "previous_quantity": 0,
+   "new_quantity": 10,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:51:54.832Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 20,
+  "fields": {
+   "stock": 12,
+   "movement_type": "IN",
+   "quantity": 8,
+   "previous_quantity": 0,
+   "new_quantity": 8,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:51:55.236Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 21,
+  "fields": {
+   "stock": 13,
+   "movement_type": "IN",
+   "quantity": 18,
+   "previous_quantity": 0,
+   "new_quantity": 18,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T04:51:55.680Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 23,
+  "fields": {
+   "stock": 9,
+   "movement_type": "OUT",
+   "quantity": 7,
+   "previous_quantity": 10,
+   "new_quantity": 3,
+   "comment": "Vente pendant panne notification",
+   "created_at": "2026-12-16T05:34:21.057Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 24,
+  "fields": {
+   "stock": 9,
+   "movement_type": "OUT",
+   "quantity": 1,
+   "previous_quantity": 3,
+   "new_quantity": 2,
+   "comment": "Test RabbitMQ en panne",
+   "created_at": "2026-12-16T05:37:50.106Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 25,
+  "fields": {
+   "stock": 9,
+   "movement_type": "OUT",
+   "quantity": 1,
+   "previous_quantity": 2,
+   "new_quantity": 1,
+   "comment": "Vente client",
+   "created_at": "2026-12-16T06:09:02.924Z"
+  }
+ },
+ {
+  "model": "stock.stockmovement",
+  "pk": 26,
+  "fields": {
+   "stock": 9,
+   "movement_type": "IN",
+   "quantity": 8,
+   "previous_quantity": 1,
+   "new_quantity": 9,
+   "comment": "Réception fournisseur",
+   "created_at": "2026-12-16T06:09:07.435Z"
+  }
+ }
+]

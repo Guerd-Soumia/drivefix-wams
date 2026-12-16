@@ -1,0 +1,110 @@
+[
+ {
+  "model": "notifications.notification",
+  "pk": 1,
+  "fields": {
+   "type": "STOCK_ALERT",
+   "level": "LOW",
+   "message": "Stock bas, pensez à restocker.",
+   "stock_id": 1,
+   "piece_id": 1,
+   "reference": "ID 1",
+   "nom": "",
+   "location": "TestLoc",
+   "quantity": 2,
+   "min_quantity": 2,
+   "created_at": "2026-12-16T04:01:45.655Z",
+   "status": "READ"
+  }
+ },
+ {
+  "model": "notifications.notification",
+  "pk": 2,
+  "fields": {
+   "type": "STOCK_ALERT",
+   "level": "ZERO",
+   "message": "Stock épuisé, restockage nécessaire.",
+   "stock_id": 1,
+   "piece_id": 1,
+   "reference": "ID 1",
+   "nom": "",
+   "location": "TestLoc",
+   "quantity": 0,
+   "min_quantity": 2,
+   "created_at": "2026-12-16T04:01:45.662Z",
+   "status": "READ"
+  }
+ },
+ {
+  "model": "notifications.notification",
+  "pk": 3,
+  "fields": {
+   "type": "STOCK_ALERT",
+   "level": "LOW",
+   "message": "Stock bas, pensez à restocker.",
+   "stock_id": 7,
+   "piece_id": 7,
+   "reference": "ID 7",
+   "nom": "",
+   "location": "D-01",
+   "quantity": 2,
+   "min_quantity": 3,
+   "created_at": "2026-12-16T04:12:16.354Z",
+   "status": "UNREAD"
+  }
+ },
+ {
+  "model": "notifications.notification",
+  "pk": 4,
+  "fields": {
+   "type": "STOCK_ALERT",
+   "level": "ZERO",
+   "message": "Stock épuisé, restockage nécessaire.",
+   "stock_id": 4,
+   "piece_id": 4,
+   "reference": "ID 4",
+   "nom": "",
+   "location": "B-01",
+   "quantity": 0,
+   "min_quantity": 2,
+   "created_at": "2026-12-16T04:12:16.598Z",
+   "status": "UNREAD"
+  }
+ },
+ {
+  "model": "notifications.notification",
+  "pk": 5,
+  "fields": {
+   "type": "STOCK_ALERT",
+   "level": "LOW",
+   "message": "Stock bas, pensez à restocker.",
+   "stock_id": 9,
+   "piece_id": 9,
+   "reference": "ID 9",
+   "nom": "",
+   "location": "E-01",
+   "quantity": 3,
+   "min_quantity": 4,
+   "created_at": "2026-12-16T05:34:27.882Z",
+   "status": "UNREAD"
+  }
+ },
+ {
+  "model": "notifications.notification",
+  "pk": 6,
+  "fields": {
+   "type": "STOCK_ALERT",
+   "level": "LOW",
+   "message": "Stock bas, pensez à restocker.",
+   "stock_id": 9,
+   "piece_id": 9,
+   "reference": "ID 9",
+   "nom": "",
+   "location": "E-01",
+   "quantity": 1,
+   "min_quantity": 4,
+   "created_at": "2026-12-16T06:09:23.815Z",
+   "status": "UNREAD"
+  }
+ }
+]

@@ -1,0 +1,122 @@
+[
+ {
+  "model": "pieces.piece",
+  "pk": 3,
+  "fields": {
+   "reference": "HU716/2x",
+   "nom": "Filtre à huile MANN - Peugeot Partner 1.6 HDi",
+   "categorie": "Filtration",
+   "prix_achat": "1200.00",
+   "prix_vente": "1800.00",
+   "date_ajout": "2026-12-16T04:11:56.359Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 5,
+  "fields": {
+   "reference": "FDB1617",
+   "nom": "Plaquettes de frein avant Ferodo - Dacia Logan",
+   "categorie": "Freinage",
+   "prix_achat": "4200.00",
+   "prix_vente": "5800.00",
+   "date_ajout": "2026-12-16T04:11:57.022Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 6,
+  "fields": {
+   "reference": "0986424795",
+   "nom": "Plaquettes de frein avant Bosch - Logan MCV 1.6",
+   "categorie": "Freinage",
+   "prix_achat": "4800.00",
+   "prix_vente": "6500.00",
+   "date_ajout": "2026-12-16T04:11:57.309Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 7,
+  "fields": {
+   "reference": "560408054",
+   "nom": "Batterie Varta Blue Dynamic D24 12V 60Ah 540A",
+   "categorie": "Électricité",
+   "prix_achat": "15500.00",
+   "prix_vente": "19500.00",
+   "date_ajout": "2026-12-16T04:11:57.618Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 8,
+  "fields": {
+   "reference": "574012068",
+   "nom": "Batterie Varta Blue Dynamic E11 12V 74Ah 680A",
+   "categorie": "Électricité",
+   "prix_achat": "19000.00",
+   "prix_vente": "23500.00",
+   "date_ajout": "2026-12-16T04:11:57.950Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 9,
+  "fields": {
+   "reference": "338713",
+   "nom": "Amortisseur avant KYB - Dacia Logan MCV / Sandero",
+   "categorie": "Suspension",
+   "prix_achat": "7500.00",
+   "prix_vente": "9800.00",
+   "date_ajout": "2026-12-16T04:11:58.275Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 10,
+  "fields": {
+   "reference": "VKBA3525",
+   "nom": "Roulement de roue SKF - Renault Clio II / III",
+   "categorie": "Roulements",
+   "prix_achat": "5200.00",
+   "prix_vente": "7000.00",
+   "date_ajout": "2026-12-16T04:11:58.592Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 11,
+  "fields": {
+   "reference": "VKBA3596",
+   "nom": "Roulement de roue SKF - Renault Clio II / Kangoo",
+   "categorie": "Roulements",
+   "prix_achat": "4900.00",
+   "prix_vente": "6800.00",
+   "date_ajout": "2026-12-16T04:51:52.541Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 12,
+  "fields": {
+   "reference": "G7203",
+   "nom": "Amortisseur Monroe - Renault Logan",
+   "categorie": "Suspension",
+   "prix_achat": "6800.00",
+   "prix_vente": "9000.00",
+   "date_ajout": "2026-12-16T04:51:52.854Z"
+  }
+ },
+ {
+  "model": "pieces.piece",
+  "pk": 13,
+  "fields": {
+   "reference": "HU7033z",
+   "nom": "Filtre à huile MANN - Peugeot 1.6 HDi Euro 6",
+   "categorie": "Filtration",
+   "prix_achat": "1300.00",
+   "prix_vente": "1950.00",
+   "date_ajout": "2026-12-16T04:51:53.175Z"
+  }
+ }
+]

@@ -2,7 +2,7 @@
 
     python deploy/common/start_service.py StockService
 
-1. prépare la base SQLite du service,
+1. prépare la base SQLite du service (au premier démarrage, elle reçoit les données communes),
 2. lance le service sur 0.0.0.0 (joignable depuis le réseau),
 3. l'inscrit dans Consul avec son adresse. Traefik lit Consul et sait alors où l'envoyer.
 
@@ -78,7 +78,10 @@ def stop(*_):
 
 def main():
     os.chdir(Path(__file__).resolve().parent.parent.parent / folder)
+    new_database = not Path(os.environ.get("DB_PATH", "db.sqlite3")).exists()
     subprocess.run([sys.executable, "manage.py", "migrate", "-v", "0"], check=True)
+    if new_database and folder != "AuthService":
+        subprocess.run([sys.executable, "manage.py", "loaddata", "initial_data"], check=True)
     if folder == "AuthService":
         subprocess.run([sys.executable, "manage.py", "shell", "-v", "0", "-c", CREATE_ADMIN], check=True)
 
