@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 #AuthService = projet Django (authservice) + app (accounts) qui contient toute la logique métier.
+import os
 from pathlib import Path
 from datetime import timedelta
 
@@ -25,7 +26,7 @@ SECRET_KEY = 'django-insecure-+ez5$q^f04n-pih9^n23gijys$)gy%o+5t3thnxdhij#slwwil
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h]
 
 
 # Application definition
@@ -83,7 +84,7 @@ WSGI_APPLICATION = 'authservice.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': os.environ.get('DB_PATH', BASE_DIR / 'db.sqlite3'),
     }
 }
 

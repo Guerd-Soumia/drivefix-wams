@@ -1,7 +1,10 @@
+import os
+
 import requests
 from rest_framework.permissions import BasePermission
 
-AUTH_ME_URL = "http://127.0.0.1:8090/api/auth/me/"
+GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://127.0.0.1:8090")  # Traefik
+AUTH_ME_URL = f"{GATEWAY_URL}/api/auth/me/"
 
 
 def fetch_user_info(request):
