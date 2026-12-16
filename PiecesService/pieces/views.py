@@ -8,6 +8,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated, AllowAny 
 from django.db import connection
 from .permissions import IsAuthenticatedViaAuthService, IsAdmin, IsMagasinier
+from .stock_client import delete_stock_of_piece
 
 
 # Custom pagination (Pour rendre l’UI plus fluide)
@@ -25,7 +26,7 @@ class PieceListCreateView(APIView):
     
     def get(self, request):
         search = request.GET.get("search", "")
-        queryset = Piece.objects.all()
+        queryset = Piece.objects.order_by("id")
 
         if search:
             queryset = queryset.filter(
@@ -84,7 +85,15 @@ class PieceDetailView(APIView):
         except Piece.DoesNotExist:
             return Response({"detail": "Pièce introuvable"}, status=404)
 
-        piece.delete() 
+        # Le stock vit dans StockService : on le supprime d'abord.
+        # Si ça échoue, on garde la pièce pour ne pas laisser de stock orphelin.
+        if not delete_stock_of_piece(pk, request.headers.get("Authorization")):
+            return Response(
+                {"detail": "StockService indisponible, la pièce n'a pas été supprimée."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        piece.delete()
         return Response({"detail": "Pièce supprimée"}, status=204)
 
 
