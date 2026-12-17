@@ -23,4 +23,4 @@ Toutes les requêtes partent vers la passerelle, sur la même machine que la pag
 | `js/ui.js`, `js/icons.js` | Icônes et états des boutons (aucun appel aux services) |
 
 Ne pas renommer les `id` du HTML : le JavaScript les utilise. Après une modification du CSS ou du JS, augmenter
-`?v=2` dans `login.html` et `dashboard.html` pour que les navigateurs chargent la nouvelle version.
+`?v=3` dans `login.html` et `dashboard.html` pour que les navigateurs chargent la nouvelle version.

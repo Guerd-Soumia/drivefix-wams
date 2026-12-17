@@ -836,6 +836,47 @@ async function loadStock(tbody, errorBox) {
     }
 }
 
+// Propose l'emplacement actuel de la pièce choisie : un autre emplacement crée une deuxième ligne de stock.
+function suggestLocation(select, input) {
+    const list = document.createElement("datalist");
+    list.id = input.id + "-list";
+    input.after(list);
+    input.setAttribute("list", list.id);
+
+    let locations = [];
+    let suggested = "";
+
+    async function refresh() {
+        const pieceId = select.value;
+        if (input.value === suggested) input.value = "";
+        suggested = "";
+        locations = [];
+        list.replaceChildren();
+        if (!pieceId) return;
+        try {
+            const resp = await fetch(`${API_STOCK}?page_size=100&piece_id=${pieceId}`, {
+                headers: { "Authorization": "Bearer " + localStorage.getItem("access") }
+            });
+            if (!resp.ok) return;
+            const rows = (await resp.json()).results;
+            if (select.value !== pieceId) return; // une autre pièce a été choisie entre-temps
+            locations = rows.map(row => row.location).filter(Boolean);
+            list.append(...locations.map(value => new Option(value, value)));
+            if (!input.value && locations.length) input.value = suggested = locations[0];
+        } catch (err) {
+            console.error(err); // simple aide à la saisie : le formulaire marche sans elle
+        }
+    }
+
+    select.addEventListener("change", refresh);
+    return {
+        refresh,
+        // "d-01" et "D-01" désignent le même emplacement
+        known: value => locations.find(l => l.toLowerCase() === value.toLowerCase()),
+        all: () => locations
+    };
+}
+
 function initMoveInUI() {
     const select = document.getElementById("movein-piece-select");
     const reloadBtn = document.getElementById("movein-reload");
@@ -847,6 +888,8 @@ function initMoveInUI() {
 
     successBox.textContent = "";
     errorBox.textContent = "";
+
+    const places = suggestLocation(select, document.getElementById("movein-location"));
 
     // charger la liste des pièces dans le select
     loadPiecesForMoveIn(select, errorBox);
@@ -863,7 +906,8 @@ function initMoveInUI() {
 
         const pieceIdStr = select.value;
         const qtyStr = document.getElementById("movein-qty").value;
-        const location = document.getElementById("movein-location").value.trim();
+        const typed = document.getElementById("movein-location").value.trim();
+        const location = places.known(typed) || typed;
         const description = document.getElementById("movein-description").value.trim();
         const minQtyStr = document.getElementById("movein-minqty").value;
 
@@ -874,6 +918,13 @@ function initMoveInUI() {
 
         if (!qtyStr || Number(qtyStr) <= 0) {
             errorBox.textContent = "La quantité doit être un nombre positif.";
+            return;
+        }
+
+        if (location && places.all().length && !places.known(location) && !confirm(
+            `Cette pièce est déjà à l'emplacement ${places.all().join(", ")}.\n\n` +
+            `Créer une deuxième ligne de stock à l'emplacement ${location} ?`)) {
+            errorBox.textContent = "Aucun mouvement enregistré. Vérifiez l'emplacement.";
             return;
         }
 
@@ -941,6 +992,7 @@ function initMoveInUI() {
             successBox.textContent = "Mouvement d'entrée enregistré avec succès.";
             form.reset();
             select.value = pieceIdStr; // on laisse la même pièce sélectionnée
+            places.refresh();
 
         } catch (err) {
             console.error(err);
@@ -1015,6 +1067,8 @@ function initMoveOutUI() {
     successBox.textContent = "";
     errorBox.textContent = "";
 
+    const places = suggestLocation(select, document.getElementById("moveout-location"));
+
     // On réutilise la même fonction que pour l'IN pour charger les pièces
     loadPiecesForMoveIn(select, errorBox);
 
@@ -1030,7 +1084,8 @@ function initMoveOutUI() {
 
         const pieceIdStr = select.value;
         const qtyStr = document.getElementById("moveout-qty").value;
-        const location = document.getElementById("moveout-location").value.trim();
+        const typed = document.getElementById("moveout-location").value.trim();
+        const location = places.known(typed) || typed;
         const description = document.getElementById("moveout-description").value.trim();
 
         if (!pieceIdStr) {
@@ -1103,6 +1158,7 @@ function initMoveOutUI() {
             successBox.textContent = "Mouvement de sortie enregistré avec succès.";
             form.reset();
             select.value = pieceIdStr; // on garde la même pièce sélectionnée
+            places.refresh();
 
         } catch (err) {
             console.error(err);
